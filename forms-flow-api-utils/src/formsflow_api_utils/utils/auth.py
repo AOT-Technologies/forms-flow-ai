@@ -6,7 +6,7 @@ from http import HTTPStatus
 from flask import g, request, current_app
 from flask_jwt_oidc import JwtManager
 
-import jwt as json_web_token
+import jwt as pyjwt
 from jwt.exceptions import PyJWTError
 
 from ..exceptions import BusinessException, ExternalError
@@ -69,7 +69,7 @@ class Auth:
     def has_role(cls, role):
         """Method to validate the role."""
         return jwt.validate_roles(required_roles=role, claims=_token_claims())
-    
+
     @classmethod
     def has_any_role(cls, role):
         """Method to validate the role."""
@@ -82,7 +82,7 @@ class Auth:
         def decorated(*args, **kwargs):
             token = jwt.get_token_auth_header()
             try:
-                data = json_web_token.decode(
+                data = pyjwt.decode(
                     token,
                     algorithms=["HS256"],
                     key=current_app.config.get('FORM_EMBED_JWT_SECRET'),

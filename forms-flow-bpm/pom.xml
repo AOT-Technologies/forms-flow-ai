@@ -141,6 +141,11 @@
 						<artifactId>nimbus-jose-jwt</artifactId>
 						<version>${version.nimbusJoseJwt}</version>
 					</dependency>
+					<dependency>
+						<groupId>org.apache.commons</groupId>
+						<artifactId>commons-lang3</artifactId>
+						<version>3.18.0</version>
+					</dependency>
 					<!-- httpcore5 5.4.x needs httpclient5 5.6.x -->
 					<dependency>
 						<groupId>org.apache.httpcomponents.client5</groupId>
@@ -161,6 +166,11 @@
 						<groupId>org.freemarker</groupId>
 						<artifactId>freemarker</artifactId>
 						<version>${version.freemarker}</version>
+					</dependency>
+					<dependency>
+						<groupId>com.sun.mail</groupId>
+						<artifactId>jakarta.mail</artifactId>
+						<version>1.6.8</version>
 					</dependency>
 					<dependency>
 						<groupId>org.apache.velocity</groupId>

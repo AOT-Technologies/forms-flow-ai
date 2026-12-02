@@ -5,6 +5,8 @@ from http import HTTPStatus
 from flask import request
 from flask_restx import Namespace, Resource, fields
 from formsflow_api_utils.utils import (
+    CREATE_DESIGNS,
+    MANAGE_ADVANCE_FLOWS,
     MANAGE_TASKS,
     auth,
     cors_preflight,
@@ -114,7 +116,7 @@ class TaskOutcomeResource(Resource):
     """Resource to create task outcome configuration."""
 
     @staticmethod
-    @auth.require
+    @auth.has_one_of_roles([MANAGE_TASKS, CREATE_DESIGNS, MANAGE_ADVANCE_FLOWS])
     @profiletime
     @API.expect(task_outcome_request)
     @API.doc(

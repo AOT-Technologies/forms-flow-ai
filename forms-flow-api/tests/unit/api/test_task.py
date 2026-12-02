@@ -20,7 +20,7 @@ class TestOutcomeResource:
 
     def test_create_task_outcome_configuration(self, app, client, session, jwt):
         """Assert that create task outcome returns correct response."""
-        token = get_token(jwt)
+        token = get_token(jwt, role=MANAGE_TASKS)
         headers = {
             "Authorization": f"Bearer {token}",
             "content-type": "application/json",
@@ -40,7 +40,7 @@ class TestOutcomeResource:
 
     def test_create_task_outcome_configuration_invalid(self, app, client, session, jwt):
         """Assert that create task outcome returns 400 for invalid request."""
-        token = get_token(jwt)
+        token = get_token(jwt, role=MANAGE_TASKS)
         headers = {
             "Authorization": f"Bearer {token}",
             "content-type": "application/json",
@@ -107,7 +107,7 @@ class TestOutcomeResource:
 
     def test_get_task_outcome_configuration_by_task_id(self, app, client, session, jwt):
         """Assert that get task outcome returns correct response."""
-        token = get_token(jwt)
+        token = get_token(jwt, role=MANAGE_TASKS)
         headers = {
             "Authorization": f"Bearer {token}",
             "content-type": "application/json",
@@ -131,6 +131,22 @@ class TestOutcomeResource:
         response = client.get("tasks/task-outcome-configuration/1", headers=headers)
         assert response.status_code == 400
         assert response.json["message"] == "Task outcome configuration not found for the given task Id"
+
+    def test_create_task_outcome_configuration_forbidden(
+        self, app, client, session, jwt
+    ):
+        """A submitter (no manage_tasks / design role) cannot change workflow config."""
+        token = get_token(jwt, role=CREATE_SUBMISSIONS)
+        headers = {
+            "Authorization": f"Bearer {token}",
+            "content-type": "application/json",
+        }
+        response = client.post(
+            "tasks/task-outcome-configuration",
+            headers=headers,
+            json=task_outcome_config_payload(),
+        )
+        assert response.status_code == 401
 
 
 class TestTaskCompletionResource:

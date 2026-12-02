@@ -1,12 +1,17 @@
 """Test suite for application History API endpoint."""
 
+import time
 from typing import Dict, List
 
+from flask import current_app
 from formsflow_api_utils.utils import (
-    SUBMISSION_VIEW_HISTORY,
+    MANAGE_TASKS,
     REVIEWER_VIEW_HISTORY,
+    SUBMISSION_VIEW_HISTORY,
+    VIEW_SUBMISSIONS,
     get_token,
 )
+from formsflow_api_utils.utils.test_utils import token_header
 
 from formsflow_api.models import Application
 
@@ -27,9 +32,29 @@ def test_get_application_history_unauthorized(app, client, session):
     assert rv.status_code == 401
 
 
+def get_service_account_token(jwt, username="service-account-forms-flow-bpm", **claims):
+    """Return a Keycloak client-credentials style token (no user roles)."""
+    return jwt.create_jwt(
+        {
+            "exp": round(time.time() * 1000),
+            "iat": 1635399332,
+            "iss": current_app.config["JWT_OIDC_TEST_ISSUER"],
+            "aud": ["camunda-rest-api", "forms-flow-web"],
+            "sub": "5e2b3c1a-0000-4000-8000-000000000001",
+            "typ": "Bearer",
+            "azp": "forms-flow-bpm",
+            "resource_access": {"forms-flow-web": {"roles": [VIEW_SUBMISSIONS]}},
+            "roles": [VIEW_SUBMISSIONS],
+            "preferred_username": username,
+            **claims,
+        },
+        token_header,
+    )
+
+
 def test_post_application_history_create_method(app, client, session, jwt):
     """Tests the application history create method."""
-    token = get_token(jwt)
+    token = get_token(jwt, role=MANAGE_TASKS)
     headers = {"Authorization": f"Bearer {token}", "content-type": "application/json"}
     new_application = client.post(
         "/application/1/history",
@@ -46,7 +71,7 @@ def test_post_application_history_create_method(app, client, session, jwt):
 def test_get_application_history_private_notes_validate(app, client, session, jwt):
     """Verify private notes are listed for proper role."""
     # Create application history with private notes
-    token = get_token(jwt, role=REVIEWER_VIEW_HISTORY)
+    token = get_token(jwt, role=REVIEWER_VIEW_HISTORY, roles=[MANAGE_TASKS])
     headers = {"Authorization": f"Bearer {token}", "content-type": "application/json"}
     payload = get_history_create_payload()
     payload["privateNotes"] = "This is a private note"
@@ -73,7 +98,7 @@ def test_get_application_history_private_notes_validate(app, client, session, jw
 
 def test_get_application_history(app, client, session, jwt):
     """Get the json request for application /application/{application_id}/history."""
-    token = get_token(jwt, role=SUBMISSION_VIEW_HISTORY)
+    token = get_token(jwt, role=SUBMISSION_VIEW_HISTORY, roles=[MANAGE_TASKS])
     headers = {"Authorization": f"Bearer {token}", "content-type": "application/json"}
     new_entry = client.post(
         "/application/1/history",
@@ -94,7 +119,7 @@ def test_get_application_history(app, client, session, jwt):
 
 def test_application_history_get_un_authorized(app, client, session, jwt):
     """Tests if the get endpoint is accessible without authentication."""
-    token = get_token(jwt)
+    token = get_token(jwt, role=MANAGE_TASKS)
     headers = {"Authorization": f"Bearer {token}", "content-type": "application/json"}
     new_entry = client.post(
         "/application/1/history", headers=headers, json=get_history_create_payload()
@@ -126,3 +151,45 @@ def create_application_history_service_account(app, client, session, jwt):
     new_entry = client.post("/application/1/history", headers=headers, json=payload)
     assert new_entry.status_code == 201
     assert new_entry.submitted_by == "client"
+
+
+def test_post_application_history_requires_manage_tasks(app, client, session, jwt):
+    """A user without manage_tasks cannot write audit history."""
+    token = get_token(jwt)
+    headers = {"Authorization": f"Bearer {token}", "content-type": "application/json"}
+    rv = client.post(
+        "/application/1/history", headers=headers, json=get_history_create_payload()
+    )
+    assert rv.status_code == 403
+
+
+def test_post_application_history_records_calling_user(app, client, session, jwt):
+    """For users, the body submittedBy is ignored and the caller is recorded."""
+    token = get_token(jwt, role=MANAGE_TASKS, username="reviewer1")
+    headers = {"Authorization": f"Bearer {token}", "content-type": "application/json"}
+    payload = get_history_create_payload()
+    payload["submittedBy"] = "someone-else"
+    rv = client.post("/application/1/history", headers=headers, json=payload)
+    assert rv.status_code == 201
+    assert rv.json["submittedBy"] == "reviewer1"
+
+
+def test_post_application_history_service_account(app, client, session, jwt):
+    """The workflow engine's service account records the acting user."""
+    token = get_service_account_token(jwt, clientId="forms-flow-bpm")
+    headers = {"Authorization": f"Bearer {token}", "content-type": "application/json"}
+    payload = get_history_create_payload()
+    payload["submittedBy"] = "reviewer1"
+    rv = client.post("/application/1/history", headers=headers, json=payload)
+    assert rv.status_code == 201
+    assert rv.json["submittedBy"] == "reviewer1"
+
+
+def test_post_application_history_fake_service_account(app, client, session, jwt):
+    """A service-account-like username without the client claim is not trusted."""
+    token = get_service_account_token(jwt, username="service-account-attacker")
+    headers = {"Authorization": f"Bearer {token}", "content-type": "application/json"}
+    rv = client.post(
+        "/application/1/history", headers=headers, json=get_history_create_payload()
+    )
+    assert rv.status_code == 403

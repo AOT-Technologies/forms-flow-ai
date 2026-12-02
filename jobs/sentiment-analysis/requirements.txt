@@ -37,7 +37,6 @@ numpy==2.2.4
 packaging==24.2
 protobuf==5.29.6
 psycopg2-binary==2.9.13
-psycopg2==2.9.13
 pyasn1==0.6.5
 pymssql==2.3.2
 python-dotenv==1.2.4

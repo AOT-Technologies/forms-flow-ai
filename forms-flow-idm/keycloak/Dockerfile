@@ -12,6 +12,9 @@ RUN mvn -f tenant-registration/pom.xml clean package -q
 
 FROM alpine:3.24
 
+# Apply latest Alpine security patches
+RUN apk upgrade --no-cache
+
 WORKDIR /custom
 
 # Artifacts copied to /custom so they are in the image; when volume is mounted at /custom, copy from /custom_artifacts (see docker-compose command)

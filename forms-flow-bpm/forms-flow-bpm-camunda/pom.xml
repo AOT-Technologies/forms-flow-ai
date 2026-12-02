@@ -99,6 +99,17 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
+            <!-- Security pins carried from 7.3.1 (not otherwise managed on develop) -->
+            <dependency>
+                <groupId>org.freemarker</groupId>
+                <artifactId>freemarker</artifactId>
+                <version>2.3.35</version>
+            </dependency>
+            <dependency>
+                <groupId>com.sun.mail</groupId>
+                <artifactId>jakarta.mail</artifactId>
+                <version>1.6.8</version>
+            </dependency>
             <!-- modules -->
             <dependency>
                 <groupId>org.camunda.bpm.extension</groupId>

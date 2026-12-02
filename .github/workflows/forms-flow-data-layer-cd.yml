@@ -229,7 +229,8 @@ jobs:
     needs:
       - build-and-push-image-to-dockerhub
 
-    if: ${{ needs.build-and-push-image-to-dockerhub.result == 'success' }}
+    # Deploy to the DEV/QA clusters only from develop; release branches only build, sign and push.
+    if: ${{ needs.build-and-push-image-to-dockerhub.result == 'success' && github.ref == 'refs/heads/develop' }}
 
     runs-on: ubuntu-latest
 
@@ -365,7 +366,8 @@ jobs:
     needs:
       - build-and-push-image-to-dockerhub
 
-    if: ${{ needs.build-and-push-image-to-dockerhub.result == 'success' }}
+    # Deploy to the DEV/QA clusters only from develop; release branches only build, sign and push.
+    if: ${{ needs.build-and-push-image-to-dockerhub.result == 'success' && github.ref == 'refs/heads/develop' }}
 
     runs-on: ubuntu-latest
 
@@ -502,7 +504,7 @@ jobs:
       - build-and-push-image-to-dockerhub
       - deploy-to-dev-eks
 
-    if: ${{ always() && github.repository == 'AOT-Technologies/forms-flow-ai' }}
+    if: ${{ always() && github.repository == 'AOT-Technologies/forms-flow-ai' && github.ref == 'refs/heads/develop' }}
 
     uses: ./.github/workflows/docker-image-release-notify.yml
 
@@ -532,7 +534,7 @@ jobs:
       - build-and-push-image-to-dockerhub
       - deploy-to-qa-eks
 
-    if: ${{ always() && github.repository == 'AOT-Technologies/forms-flow-ai' }}
+    if: ${{ always() && github.repository == 'AOT-Technologies/forms-flow-ai' && github.ref == 'refs/heads/develop' }}
 
     uses: ./.github/workflows/docker-image-release-notify.yml
 
@@ -583,7 +585,7 @@ jobs:
           echo "DEV Deploy result: $DEV_RESULT"
           echo "QA Deploy result: $QA_RESULT"
 
-          if [ "$BUILD_RESULT" = "success" ] && [ "$DEV_RESULT" = "success" ] && [ "$QA_RESULT" = "success" ]; then
+          if [ "$BUILD_RESULT" = "success" ] && [[ "$DEV_RESULT" =~ ^(success|skipped)$ ]] && [[ "$QA_RESULT" =~ ^(success|skipped)$ ]]; then
             echo "status=success" >> "$GITHUB_OUTPUT"
           else
             echo "status=failure" >> "$GITHUB_OUTPUT"

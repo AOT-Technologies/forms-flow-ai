@@ -65,6 +65,7 @@ def create_app(
         contents = file.read()
         print(contents)
     app.logger.info("Welcome to formsflow-API server...!")
+    validate_secrets(app)
     db.init_app(app)
     ma.init_app(app)
     API.init_app(app)
@@ -100,6 +101,39 @@ def create_app(
             collect_user_resource_ids(app)
 
     return app
+
+
+# Values that shipped as defaults in earlier releases and are therefore public.
+KNOWN_DEFAULT_SECRETS = {
+    "FORMIO_JWT_SECRET": {"--- change me now ---"},
+    "FORM_EMBED_JWT_SECRET": {"f6a69a42-7f8a-11ed-a1eb-0242ac120002"},
+}
+
+
+def validate_secrets(app):
+    """Refuse to start with a missing or publicly known signing secret.
+
+    FORMIO_JWT_SECRET is required. FORM_EMBED_JWT_SECRET is optional (form
+    embed requests are rejected while it is unset) but must not be a known
+    default value. Skipped in testing mode.
+    """
+    if app.config.get("TESTING"):
+        return
+    if not app.config.get("FORMIO_JWT_SECRET"):
+        raise RuntimeError(
+            "FORMIO_JWT_SECRET is not set. Use the same unique value as the "
+            "forms-flow-forms server."
+        )
+    if not app.config.get("FORM_EMBED_JWT_SECRET"):
+        app.logger.warning(
+            "FORM_EMBED_JWT_SECRET is not set; form embed APIs are disabled."
+        )
+    for name, defaults in KNOWN_DEFAULT_SECRETS.items():
+        if app.config.get(name) in defaults:
+            raise RuntimeError(
+                f"{name} is set to a publicly known default value. "
+                "Set a unique random value (e.g. openssl rand -hex 32)."
+            )
 
 
 def register_shellcontext(app):

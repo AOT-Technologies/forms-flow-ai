@@ -23,6 +23,19 @@ Mark  items as `Added`, `Changed`, `Fixed`, `Modified`, `Removed`, `Untested Fea
 
 * Security: Docker Compose files, `sample.env` files and `config.sample.js` no longer ship a default `WEBSOCKET_ENCRYPT_KEY`.
 
+**forms-flow-api / forms-flow-api-utils**
+
+* Security: form embed tokens must be signed with a configured `FORM_EMBED_JWT_SECRET` and carry an `exp` claim. The old public default secret is removed; `aud` / `iss` are checked when `FORM_EMBED_JWT_AUDIENCE` / `FORM_EMBED_JWT_ISSUER` are set.
+* Security: forms-flow-api refuses to start when `FORMIO_JWT_SECRET` is unset or when `FORMIO_JWT_SECRET` / `FORM_EMBED_JWT_SECRET` is set to a publicly known default value.
+
+**Docker images**
+
+* Security: forms-flow-api, forms-flow-documents, forms-flow-bpm, forms-flow-data-analysis-api and the Keycloak customizations image run as the unprivileged user `1000` (group `0`); forms-flow-web-root-config runs as the `nginx` user (`101`).
+
+**deployment / Docker Compose**
+
+* Security: Compose files no longer fall back to default secrets or passwords (`FORMIO_JWT_SECRET`, `FORM_EMBED_JWT_SECRET`, `KEYCLOAK_BPM_CLIENT_SECRET`, `FORMIO_ROOT_PASSWORD`, `FORMIO_DB_PASSWORD`, `CAMUNDA_JDBC_PASSWORD`, `FORMSFLOW_API_DB_PASSWORD`, `KEYCLOAK_JDBC_PASSWORD`, `KEYCLOAK_ADMIN_PASSWORD`).
+
 **forms-flow-redis / deployment**
 
 * Pinned the bundled Redis to `redis:7.2.17-alpine` (BSD-3-Clause). The unpinned `redis:alpine` now resolves to Redis 8.x, which is licensed under AGPL, RSAL or SSPL.
@@ -32,6 +45,10 @@ Mark  items as `Added`, `Changed`, `Fixed`, `Modified`, `Removed`, `Untested Fea
 * `formsflow_api_utils.utils.pdf.get_pdf_from_html` attaches the token only to the page's own origin plus the hosts passed in `args["auth_hosts"]`. Upgrade forms-flow-documents together with api-utils (it passes `FORMSFLOW_DOC_API_URL`, `FORMSFLOW_API_URL`, `FORMIO_URL` and `CUSTOM_SUBMISSION_URL`); other callers must pass their API hosts in `auth_hosts`.
 * forms-flow-analytics: `docker compose up` now fails unless `REDASH_COOKIE_SECRET` and `REDASH_SECRET_KEY` are set in `.env`. Deployments that used the old `redash-selfhosted` values must rotate both secrets (see `forms-flow-analytics/README.md`).
 * forms-flow-bpm / forms-flow-web: `docker compose up` now fails unless `WEBSOCKET_ENCRYPT_KEY` is set in `.env`. Use the same value for forms-flow-bpm and forms-flow-web (`REACT_APP_WEBSOCKET_ENCRYPT_KEY`). Deployments that used the old public default must set a new random value (e.g. `openssl rand -hex 32`).
+* forms-flow-api: set `FORMIO_JWT_SECRET` to the same unique value as forms-flow-forms; the API no longer starts with it unset or set to `--- change me now ---`. Rotate it in both services if the default was in use.
+* Form embed: set a unique `FORM_EMBED_JWT_SECRET` (e.g. `openssl rand -hex 32`) and share it with the embedding application. Embed tokens must now include `exp`; while the secret is unset, the `/embed` APIs return 401. Optionally set `FORM_EMBED_JWT_AUDIENCE` / `FORM_EMBED_JWT_ISSUER` and issue tokens with matching `aud` / `iss`.
+* Docker Compose: `docker compose up` now fails unless the secrets and passwords listed above are set in `.env` (see the `## Required` entries in each `sample.env`). Existing installations keep their current database passwords; copy them into `.env`.
+* Non-root images: volumes or bind mounts that a container writes to must be writable by uid `1000` / gid `0` (`101` for forms-flow-web-root-config). An existing `keycloak_custom_data` volume created by an older image is owned by root; recreate it (`docker volume rm <project>_keycloak_custom_data`) or `chown -R 1000:0` its contents.
 * forms-flow-redis: The bundled Redis service uses `redis:7.2.17-alpine` instead of `redis:alpine`. The service name, `REDIS_URL` and the `REDIS_*` settings are unchanged. The bundled Redis has no volume and is used only as a cache, so no data migration is needed.
 
 ## 8.0.0 

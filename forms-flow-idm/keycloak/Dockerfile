@@ -24,3 +24,10 @@ COPY --from=builder /build/tenant-registration/target/*.jar /custom/providers/
 COPY ./themes /custom/themes
 COPY ./imports /custom/imports
 COPY ./start-keycloak.sh /custom/start-keycloak.sh
+
+# Run as an unprivileged user; uid 1000 matches the Keycloak container that
+# reads this volume.
+RUN adduser -D -u 1000 -G root -s /sbin/nologin formsflow \
+    && chown -R 1000:0 /custom \
+    && chmod -R g=u /custom
+USER 1000

@@ -124,13 +124,16 @@ class _Config:  # pylint: disable=too-few-public-methods
         formio_jwt_expire_value = 240  # if this is not number
     jwt_expire_seconds = formio_jwt_expire_value * 60
 
-    FORMIO_JWT_SECRET = os.getenv("FORMIO_JWT_SECRET", "--- change me now ---")
+    # Must match the JWT secret of the forms-flow-forms (form.io) server.
+    FORMIO_JWT_SECRET = os.getenv("FORMIO_JWT_SECRET")
     FORMIO_JWT_EXPIRE = jwt_expire_seconds
 
-    # Form embed JWT Secret for custom authentication
-    FORM_EMBED_JWT_SECRET = os.getenv(
-        "FORM_EMBED_JWT_SECRET", "f6a69a42-7f8a-11ed-a1eb-0242ac120002"
-    )
+    # Form embed JWT secret for custom authentication. No default: form embed
+    # requests are rejected until a unique secret is configured.
+    FORM_EMBED_JWT_SECRET = os.getenv("FORM_EMBED_JWT_SECRET")
+    # Optional: when set, embed tokens must carry a matching aud / iss claim.
+    FORM_EMBED_JWT_AUDIENCE = os.getenv("FORM_EMBED_JWT_AUDIENCE")
+    FORM_EMBED_JWT_ISSUER = os.getenv("FORM_EMBED_JWT_ISSUER")
 
     # REDIS CONFIG
     REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
@@ -188,8 +191,9 @@ class TestConfig(_Config):  # pylint: disable=too-few-public-methods
     # Use docker to spin up mocks
     USE_DOCKER_MOCK = os.getenv("USE_DOCKER_MOCK", "False").lower() == "true"
     TEST_FORM_EMBED_JWT_SECRET = os.getenv(
-        "TEST_FORM_EMBED_JWT_SECRET", "f6a69a42-7f8a-11ed-a1eb-0242ac120002"
+        "TEST_FORM_EMBED_JWT_SECRET", "formsflow-unit-test-embed-secret"
     )
+    FORM_EMBED_JWT_SECRET = TEST_FORM_EMBED_JWT_SECRET
 
     JWT_OIDC_TEST_KEYS = {
         "keys": [

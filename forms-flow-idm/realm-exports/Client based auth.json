@@ -83,7 +83,7 @@
          "consentRequired":false,
          "standardFlowEnabled":true,
          "implicitFlowEnabled":false,
-         "directAccessGrantsEnabled":true,
+         "directAccessGrantsEnabled":false,
          "serviceAccountsEnabled":false,
          "publicClient":true,
          "frontchannelLogout":false,
@@ -162,14 +162,14 @@
             "{camunda_url}/*"
          ],
          "webOrigins":[
-            "*"
+            "+"
          ],
          "notBefore":0,
          "bearerOnly":false,
          "consentRequired":false,
          "standardFlowEnabled":true,
          "implicitFlowEnabled":false,
-         "directAccessGrantsEnabled":true,
+         "directAccessGrantsEnabled":false,
          "serviceAccountsEnabled":true,
          "publicClient":false,
          "frontchannelLogout":false,
@@ -331,12 +331,13 @@
          "consentRequired":false,
          "standardFlowEnabled":true,
          "implicitFlowEnabled":false,
-         "directAccessGrantsEnabled":true,
+         "directAccessGrantsEnabled":false,
          "serviceAccountsEnabled":false,
          "publicClient":true,
          "frontchannelLogout":false,
          "protocol":"openid-connect",
          "attributes":{
+            "pkce.code.challenge.method":"S256",
             "saml.assertion.signature":"false",
             "id.token.as.detached.signature":"false",
             "saml.force.post.binding":"false",

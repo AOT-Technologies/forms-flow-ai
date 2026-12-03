@@ -59,7 +59,7 @@
       "enabled": true,
       "alwaysDisplayInConsole": false,
       "clientAuthenticatorType": "client-secret",
-      "redirectUris": ["https://*"],
+      "redirectUris": ["{camunda_url}/camunda/*"],
       "webOrigins": ["+"],
       "notBefore": 0,
       "bearerOnly": false,

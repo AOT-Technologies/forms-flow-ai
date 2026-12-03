@@ -37,6 +37,10 @@ def test_embed_secret_optional():
             "FORMIO_JWT_SECRET": "unique-formio",
             "FORM_EMBED_JWT_SECRET": "f6a69a42-7f8a-11ed-a1eb-0242ac120002",
         },
+        {
+            "FORMIO_JWT_SECRET": "unique-formio",
+            "BPM_CLIENT_SECRET": "e4bdbd25-1467-4f7f-b993-bc4b1944c943",
+        },
     ],
 )
 def test_missing_or_default_secrets_rejected(config):

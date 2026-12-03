@@ -30,7 +30,7 @@ services:
     environment:
       INSIGHT_API_KEY: ${INSIGHT_API_KEY}
       INSIGHT_API_URL: ${INSIGHT_API_URL}
-      DATABASE_URL: ${FORMSFLOW_API_DB_URL:-postgresql://postgres:changeme@forms-flow-webapi-db:5432/webapi}
+      DATABASE_URL: ${FORMSFLOW_API_DB_URL:-postgresql://${FORMSFLOW_API_DB_USER:-postgres}:${FORMSFLOW_API_DB_PASSWORD:?FORMSFLOW_API_DB_PASSWORD is required - set it in .env}@forms-flow-webapi-db:5432/${FORMSFLOW_API_DB_NAME:-webapi}}
       DATABASE_USERNAME: ${FORMSFLOW_API_DB_USER:-postgres}
       DATABASE_PASSWORD: ${FORMSFLOW_API_DB_PASSWORD:?FORMSFLOW_API_DB_PASSWORD is required - set it in .env}
       DATABASE_HOST: ${FORMSFLOW_API_DB_HOST:-forms-flow-webapi-db}

@@ -107,6 +107,9 @@ def create_app(
 KNOWN_DEFAULT_SECRETS = {
     "FORMIO_JWT_SECRET": {"--- change me now ---"},
     "FORM_EMBED_JWT_SECRET": {"f6a69a42-7f8a-11ed-a1eb-0242ac120002"},
+    # forms-flow-bpm Keycloak client secret. Its service account can manage
+    # users and clients, so the public value grants realm-admin tokens.
+    "BPM_CLIENT_SECRET": {"e4bdbd25-1467-4f7f-b993-bc4b1944c943"},
 }
 
 
@@ -115,7 +118,8 @@ def validate_secrets(app):
 
     FORMIO_JWT_SECRET is required. FORM_EMBED_JWT_SECRET is optional (form
     embed requests are rejected while it is unset) but must not be a known
-    default value. Skipped in testing mode.
+    default value. BPM_CLIENT_SECRET must not be the public default either.
+    Skipped in testing mode.
     """
     if app.config.get("TESTING"):
         return

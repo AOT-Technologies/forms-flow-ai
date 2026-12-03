@@ -1,4 +1,4 @@
-FROM python:3.13.16-slim-trixie
+FROM python:3.15.1-slim-trixie
 
 LABEL project="formsflow-data-layer"
 

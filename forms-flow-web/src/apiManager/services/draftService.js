@@ -94,12 +94,19 @@ export const publicDraftCreate = (data, ...rest) => {
   };
 };
 
+// Anonymous drafts can only be changed by the browser that created them: the API
+// expects the draft's `_id` (returned on creation) back as `draftToken`.
+const withDraftToken = (data, getState) => ({
+  ...data,
+  draftToken: getState()?.draft?.draftSubmission?._id,
+});
+
 export const publicDraftUpdate = (data, ...rest) => {
   const applicationId = rest.length ? rest[0] : null;
   const done = applicationId && rest.length > 1 ? rest[1] : () => { };
   const URL = replaceUrl(API.DRAFT_UPDATE_PUBLIC, "<application_id>", applicationId);
-  return (dispatch) => {
-    RequestService.httpPUTRequestWithoutToken(URL, data)
+  return (dispatch, getState) => {
+    RequestService.httpPUTRequestWithoutToken(URL, withDraftToken(data, getState))
       .then((res) => {
         if (res.data) {
           done(null, res.data);
@@ -122,8 +129,8 @@ export const publicDraftSubmit = (data, ...rest) => {
     "<application_id>",
     applicationId
   );
-  return () => {
-    RequestService.httpPUTRequestWithoutToken(URL, data)
+  return (dispatch, getState) => {
+    RequestService.httpPUTRequestWithoutToken(URL, withDraftToken(data, getState))
       .then((res) => {
         if (res.data) {
           done(null, res.data);

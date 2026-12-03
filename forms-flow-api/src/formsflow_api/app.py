@@ -91,6 +91,17 @@ def create_app(
     @app.after_request
     def add_additional_headers(response):  # pylint: disable=unused-variable
         response.headers["X-Frame-Options"] = "DENY"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Strict-Transport-Security"] = (
+            "max-age=31536000; includeSubDomains"
+        )
+        if response.mimetype == "application/json":
+            # JSON is never rendered as a page; HTML pages (Swagger UI, the
+            # render endpoint) keep their own script requirements.
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'none'; frame-ancestors 'none'"
+            )
         return response
 
     register_shellcontext(app)

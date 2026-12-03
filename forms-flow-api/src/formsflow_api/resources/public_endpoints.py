@@ -1,5 +1,6 @@
 """API endpoints for managing anonymous applications."""
 
+import hmac
 from http import HTTPStatus
 
 from flask import request
@@ -14,7 +15,7 @@ from formsflow_api_utils.utils import (
 )
 
 from formsflow_api.constants import BusinessErrorCode
-from formsflow_api.models import FormProcessMapper
+from formsflow_api.models import Application, Draft, FormProcessMapper
 from formsflow_api.schemas import (
     ApplicationSchema,
     ApplicationSubmissionSchema,
@@ -27,6 +28,33 @@ from formsflow_api.services import (
 )
 
 API = Namespace("Public", description="Public APIs.")
+
+DRAFT_TOKEN_KEY = "draftToken"
+
+
+def verify_public_draft_access(application_id: int, payload: dict) -> None:
+    """Allow changes to an anonymous draft only for the browser that created it.
+
+    POST /public/draft returns the draft's random ``_id``; the same browser sends it
+    back as ``draftToken`` when it updates or submits the draft. Application ids
+    are sequential, so the id alone must not grant access. Every failure returns
+    the same error so that drafts cannot be enumerated.
+    """
+    draft_token = payload.pop(DRAFT_TOKEN_KEY, None) if payload else None
+    draft = Draft.get_draft_by_application_id(application_id)
+    application = Application.find_by_id(
+        application_id=application_id, user_id=ANONYMOUS_USER
+    )
+    if (
+        not isinstance(draft_token, str)
+        or draft is None
+        or application is None
+        or not application.is_draft
+        or application.created_by != ANONYMOUS_USER
+        or not hmac.compare_digest(str(draft._id), draft_token)
+    ):
+        raise BusinessException(BusinessErrorCode.PERMISSION_DENIED)
+
 
 application_create_model = API.model(
     "AnonymousApplicationCreate",
@@ -209,9 +237,14 @@ class PublicDraftSubmissionResource(Resource):
         401,
         "UNAUTHORIZED:- Authorization header not provided or an invalid token passed.",
     )
+    @API.response(403, "FORBIDDEN:- Missing or invalid draftToken.")
     def put(application_id: int):
-        """Updates the draft entry to actual submission."""
+        """Updates the draft entry to actual submission.
+
+        The body must include ``draftToken`` (the ``_id`` returned on draft creation).
+        """
         payload = request.get_json()
+        verify_public_draft_access(application_id, payload)
         application_schema = ApplicationSubmissionSchema()
         dict_data = application_schema.load(payload)
         dict_data["application_status"] = NEW_APPLICATION_STATUS
@@ -240,9 +273,14 @@ class PublicDraftUpdateResourceById(Resource):
         401,
         "UNAUTHORIZED:- Authorization header not provided or an invalid token passed.",
     )
+    @API.response(403, "FORBIDDEN:- Missing or invalid draftToken.")
     def put(application_id: int):
-        """Update draft details."""
+        """Update draft details.
+
+        The body must include ``draftToken`` (the ``_id`` returned on draft creation).
+        """
         input_json = request.get_json()
+        verify_public_draft_access(application_id, input_json)
         application_schema = ApplicationSchema()
         dict_data = application_schema.load(input_json)
         ApplicationService.update_application(application_id, data=dict_data)

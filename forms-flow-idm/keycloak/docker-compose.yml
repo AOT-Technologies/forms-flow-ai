@@ -20,7 +20,7 @@ services:
     environment:
       POSTGRES_DB: ${KEYCLOAK_JDBC_DB:-keycloak}
       POSTGRES_USER: ${KEYCLOAK_JDBC_USER:-admin}
-      POSTGRES_PASSWORD: ${KEYCLOAK_JDBC_PASSWORD:-changeme}
+      POSTGRES_PASSWORD: ${KEYCLOAK_JDBC_PASSWORD:?KEYCLOAK_JDBC_PASSWORD is required - set it in .env}
     ports:
       - 5431:5432
     networks:
@@ -39,9 +39,9 @@ services:
       - KC_DB_URL_PORT=5432
       - KC_DB_URL_DATABASE=${KEYCLOAK_JDBC_DB:-keycloak}
       - KC_DB_USERNAME=${KEYCLOAK_JDBC_USER:-admin}
-      - KC_DB_PASSWORD=${KEYCLOAK_JDBC_PASSWORD:-changeme}
+      - KC_DB_PASSWORD=${KEYCLOAK_JDBC_PASSWORD:?KEYCLOAK_JDBC_PASSWORD is required - set it in .env}
       - KEYCLOAK_ADMIN=${KEYCLOAK_ADMIN_USER:-admin}
-      - KEYCLOAK_ADMIN_PASSWORD=${KEYCLOAK_ADMIN_PASSWORD:-changeme}
+      - KEYCLOAK_ADMIN_PASSWORD=${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD is required - set it in .env}
       - KEYCLOAK_START_MODE=${KEYCLOAK_START_MODE:-start-dev}
       - KEYCLOAK_HTTP_PATH=${KEYCLOAK_HTTP_PATH:-/auth}
     ports:

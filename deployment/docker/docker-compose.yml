@@ -11,7 +11,7 @@ services:
       - '27018:27017'
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${FORMIO_DB_USERNAME:-admin}
-      MONGO_INITDB_ROOT_PASSWORD: ${FORMIO_DB_PASSWORD:-changeme}
+      MONGO_INITDB_ROOT_PASSWORD: ${FORMIO_DB_PASSWORD:?FORMIO_DB_PASSWORD is required - set it in .env}
       MONGO_INITDB_DATABASE: ${FORMIO_DB_NAME:-formio}
     volumes:
       - ./../../forms-flow-forms/mongo_entrypoint/001_user.js:/docker-entrypoint-initdb.d/001_user.js:ro
@@ -34,11 +34,11 @@ services:
     # The application wants to download things to the local directory
     environment:
       DEBUG: formio:*
-      NODE_CONFIG: "{\"mongo\":\"mongodb://${FORMIO_DB_USERNAME:-admin}:${FORMIO_DB_PASSWORD:-changeme}@forms-flow-forms-db:27017/${FORMIO_DB_NAME:-formio}?authMechanism=SCRAM-SHA-1&authSource=admin\"}"
+      NODE_CONFIG: "{\"mongo\":\"mongodb://${FORMIO_DB_USERNAME:-admin}:${FORMIO_DB_PASSWORD:?FORMIO_DB_PASSWORD is required - set it in .env}@forms-flow-forms-db:27017/${FORMIO_DB_NAME:-formio}?authMechanism=SCRAM-SHA-1&authSource=admin\"}"
       ROOT_EMAIL: ${FORMIO_ROOT_EMAIL:-admin@example.com}
-      ROOT_PASSWORD: ${FORMIO_ROOT_PASSWORD:-changeme}
+      ROOT_PASSWORD: ${FORMIO_ROOT_PASSWORD:?FORMIO_ROOT_PASSWORD is required - set it in .env}
       FORMIO_DOMAIN: ${FORMIO_DEFAULT_PROJECT_URL}
-      FORMIO_JWT_SECRET: ${FORMIO_JWT_SECRET:---- change me now ---}
+      FORMIO_JWT_SECRET: ${FORMIO_JWT_SECRET:?FORMIO_JWT_SECRET is required - set it in .env}
       FORMIO_JWT_EXPIRE: ${FORMIO_JWT_EXPIRE:-240}
       NO_INSTALL: ${NO_INSTALL:-1}
       MULTI_TENANCY_ENABLED: ${MULTI_TENANCY_ENABLED:-false}
@@ -53,7 +53,7 @@ services:
     container_name: forms-flow-bpm-db
     environment:
       POSTGRES_USER: ${CAMUNDA_JDBC_USER:-admin}
-      POSTGRES_PASSWORD: ${CAMUNDA_JDBC_PASSWORD:-changeme}
+      POSTGRES_PASSWORD: ${CAMUNDA_JDBC_PASSWORD:?CAMUNDA_JDBC_PASSWORD is required - set it in .env}
       POSTGRES_DB: ${CAMUNDA_JDBC_DB_NAME:-formsflow-bpm}
     volumes:
       - postgres_camunda:/var/lib/postgresql
@@ -77,11 +77,11 @@ services:
       - KEYCLOAK_URL=${KEYCLOAK_URL}
       - KEYCLOAK_URL_REALM=${KEYCLOAK_URL_REALM:-forms-flow-ai}
       - KEYCLOAK_CLIENTID=${KEYCLOAK_BPM_CLIENT_ID:-forms-flow-bpm}
-      - KEYCLOAK_CLIENTSECRET=${KEYCLOAK_BPM_CLIENT_SECRET:-e4bdbd25-1467-4f7f-b993-bc4b1944c943}
+      - KEYCLOAK_CLIENTSECRET=${KEYCLOAK_BPM_CLIENT_SECRET:?KEYCLOAK_BPM_CLIENT_SECRET is required - set it in .env}
       - KEYCLOAK_URL_HTTP_RELATIVE_PATH=${KEYCLOAK_URL_HTTP_RELATIVE_PATH:-/auth}
       - CAMUNDA_JDBC_URL=${CAMUNDA_JDBC_URL:-jdbc:postgresql://forms-flow-bpm-db:5432/formsflow-bpm}
       - CAMUNDA_JDBC_USER=${CAMUNDA_JDBC_USER:-admin}
-      - CAMUNDA_JDBC_PASSWORD=${CAMUNDA_JDBC_PASSWORD:-changeme}
+      - CAMUNDA_JDBC_PASSWORD=${CAMUNDA_JDBC_PASSWORD:?CAMUNDA_JDBC_PASSWORD is required - set it in .env}
       - CAMUNDA_JDBC_DRIVER=${CAMUNDA_JDBC_DRIVER:-org.postgresql.Driver}
 #      - SERVER_MAX_HTTP_REQUEST_HEADER_SIZE=${SERVER_MAX_HTTP_REQUEST_HEADER_SIZE:-8192}
 #      - CAMUNDA_HIKARI_CONN_TIMEOUT=${CAMUNDA_HIKARI_CONN_TIMEOUT}
@@ -103,7 +103,7 @@ services:
       - FORMSFLOW_API_URL=${FORMSFLOW_API_URL}
       - FORMIO_URL=${FORMIO_DEFAULT_PROJECT_URL}
       - FORMIO_ROOT_EMAIL=${FORMIO_ROOT_EMAIL:-admin@example.com}
-      - FORMIO_ROOT_PASSWORD=${FORMIO_ROOT_PASSWORD:-changeme}
+      - FORMIO_ROOT_PASSWORD=${FORMIO_ROOT_PASSWORD:?FORMIO_ROOT_PASSWORD is required - set it in .env}
       - APP_SECURITY_ORIGIN=${APP_SECURITY_ORIGIN:-*}
       - WEBSOCKET_SECURITY_ORIGIN=${WEBSOCKET_SECURITY_ORIGIN}
       - WEBSOCKET_MESSAGE_TYPE=${WEBSOCKET_MESSAGE_TYPE:-TASK_EVENT}
@@ -206,7 +206,7 @@ services:
     image: postgres:11
     environment:
       POSTGRES_USER: ${FORMSFLOW_API_DB_USER:-postgres}
-      POSTGRES_PASSWORD: ${FORMSFLOW_API_DB_PASSWORD:-changeme}
+      POSTGRES_PASSWORD: ${FORMSFLOW_API_DB_PASSWORD:?FORMSFLOW_API_DB_PASSWORD is required - set it in .env}
       POSTGRES_DB: ${FORMSFLOW_API_DB_NAME:-webapi}
     ports:
       - '6432:5432'
@@ -242,7 +242,7 @@ services:
     environment:
       INSIGHT_API_KEY: ${INSIGHT_API_KEY}
       INSIGHT_API_URL: ${INSIGHT_API_URL}
-      DATABASE_URL: ${FORMSFLOW_API_DB_URL:-postgresql://postgres:changeme@forms-flow-webapi-db:5432/webapi}
+      DATABASE_URL: ${FORMSFLOW_API_DB_URL:-postgresql://${FORMSFLOW_API_DB_USER:-postgres}:${FORMSFLOW_API_DB_PASSWORD:?FORMSFLOW_API_DB_PASSWORD is required - set it in .env}@forms-flow-webapi-db:5432/${FORMSFLOW_API_DB_NAME:-webapi}}
       DATABASE_USERNAME: ${FORMSFLOW_API_DB_USER}
       DATABASE_PASSWORD: ${FORMSFLOW_API_DB_PASSWORD}
       DATABASE_HOST: ${FORMSFLOW_API_DB_HOST}
@@ -250,7 +250,7 @@ services:
       DATABASE_NAME: ${FORMSFLOW_API_DB_NAME}
       BPM_TOKEN_API: ${KEYCLOAK_URL}${KEYCLOAK_URL_HTTP_RELATIVE_PATH:-/auth}/realms/${KEYCLOAK_URL_REALM:-forms-flow-ai}/protocol/openid-connect/token
       BPM_CLIENT_ID: ${KEYCLOAK_BPM_CLIENT_ID:-forms-flow-bpm}
-      BPM_CLIENT_SECRET: ${KEYCLOAK_BPM_CLIENT_SECRET:-e4bdbd25-1467-4f7f-b993-bc4b1944c943}
+      BPM_CLIENT_SECRET: ${KEYCLOAK_BPM_CLIENT_SECRET:?KEYCLOAK_BPM_CLIENT_SECRET is required - set it in .env}
       BPM_API_URL: ${BPM_API_URL}
       FORMSFLOW_API_CORS_ORIGINS: ${FORMSFLOW_API_CORS_ORIGINS:-*}
       JWT_OIDC_WELL_KNOWN_CONFIG: ${KEYCLOAK_URL}${KEYCLOAK_URL_HTTP_RELATIVE_PATH:-/auth}/realms/${KEYCLOAK_URL_REALM:-forms-flow-ai}/.well-known/openid-configuration
@@ -265,12 +265,12 @@ services:
       WEB_API_BASE_URL: ${FORMSFLOW_API_URL}
       FORMIO_URL: ${FORMIO_DEFAULT_PROJECT_URL}
       FORMIO_ROOT_EMAIL: ${FORMIO_ROOT_EMAIL:-admin@example.com}
-      FORMIO_ROOT_PASSWORD: ${FORMIO_ROOT_PASSWORD:-changeme}
-      FORMIO_JWT_SECRET: ${FORMIO_JWT_SECRET:---- change me now ---}
+      FORMIO_ROOT_PASSWORD: ${FORMIO_ROOT_PASSWORD:?FORMIO_ROOT_PASSWORD is required - set it in .env}
+      FORMIO_JWT_SECRET: ${FORMIO_JWT_SECRET:?FORMIO_JWT_SECRET is required - set it in .env}
       FORMIO_JWT_EXPIRE: ${FORMIO_JWT_EXPIRE:-240}
       KEYCLOAK_ENABLE_CLIENT_AUTH: ${KEYCLOAK_ENABLE_CLIENT_AUTH:-false}
       MULTI_TENANCY_ENABLED: ${MULTI_TENANCY_ENABLED:-false}
-      FORM_EMBED_JWT_SECRET: ${FORM_EMBED_JWT_SECRET:-f6a69a42-7f8a-11ed-a1eb-0242ac120002}
+      FORM_EMBED_JWT_SECRET: ${FORM_EMBED_JWT_SECRET:?FORM_EMBED_JWT_SECRET is required - set it in .env}
       API_LOG_ROTATION_WHEN: ${API_LOG_ROTATION_WHEN:-d}
       API_LOG_ROTATION_INTERVAL: ${API_LOG_ROTATION_INTERVAL:-1}
       API_LOG_BACKUP_COUNT: ${API_LOG_BACKUP_COUNT:-7}
@@ -305,7 +305,7 @@ services:
     volumes:
       - ./:/app:rw
     environment:
-      DATABASE_URL: ${FORMSFLOW_API_DB_URL:-postgresql://postgres:changeme@forms-flow-webapi-db:5432/webapi}
+      DATABASE_URL: ${FORMSFLOW_API_DB_URL:-postgresql://${FORMSFLOW_API_DB_USER:-postgres}:${FORMSFLOW_API_DB_PASSWORD}@forms-flow-webapi-db:5432/${FORMSFLOW_API_DB_NAME:-webapi}}
       FORMSFLOW_API_CORS_ORIGINS: ${FORMSFLOW_API_CORS_ORIGINS:-*}
       JWT_OIDC_WELL_KNOWN_CONFIG: ${KEYCLOAK_URL}${KEYCLOAK_URL_HTTP_RELATIVE_PATH:-/auth}/realms/${KEYCLOAK_URL_REALM:-forms-flow-ai}/.well-known/openid-configuration
       JWT_OIDC_JWKS_URI: ${KEYCLOAK_URL}${KEYCLOAK_URL_HTTP_RELATIVE_PATH:-/auth}/realms/${KEYCLOAK_URL_REALM:-forms-flow-ai}/protocol/openid-connect/certs
@@ -318,11 +318,11 @@ services:
       FORMSFLOW_DOC_API_URL: ${DOCUMENT_SERVICE_URL}
       FORMIO_URL: ${FORMIO_DEFAULT_PROJECT_URL}
       FORMIO_ROOT_EMAIL: ${FORMIO_ROOT_EMAIL:-admin@example.com}
-      FORMIO_ROOT_PASSWORD: ${FORMIO_ROOT_PASSWORD:-changeme}
+      FORMIO_ROOT_PASSWORD: ${FORMIO_ROOT_PASSWORD:?FORMIO_ROOT_PASSWORD is required - set it in .env}
       CHROME_DRIVER_PATH: ${CHROME_DRIVER_PATH}
       CUSTOM_SUBMISSION_URL: ${CUSTOM_SUBMISSION_URL}
       CUSTOM_SUBMISSION_ENABLED: ${CUSTOM_SUBMISSION_ENABLED}
-      FORMIO_JWT_SECRET: ${FORMIO_JWT_SECRET:---- change me now ---}
+      FORMIO_JWT_SECRET: ${FORMIO_JWT_SECRET:?FORMIO_JWT_SECRET is required - set it in .env}
       FORMIO_JWT_EXPIRE: ${FORMIO_JWT_EXPIRE:-240}
       MULTI_TENANCY_ENABLED: ${MULTI_TENANCY_ENABLED:-false}
       KEYCLOAK_ENABLE_CLIENT_AUTH: ${KEYCLOAK_ENABLE_CLIENT_AUTH:-false}
@@ -383,7 +383,7 @@ services:
       FORMIO_DB_OPTIONS: ${FORMIO_DB_OPTIONS:-authMechanism=SCRAM-SHA-1&authSource=admin}
 
       # Camunda DB URL
-      CAMUNDA_DB_PASSWORD: ${CAMUNDA_DB_PASSWORD}
+      CAMUNDA_DB_PASSWORD: ${CAMUNDA_DB_PASSWORD:-${CAMUNDA_JDBC_PASSWORD}}
       CAMUNDA_DB_URL: ${CAMUNDA_DB_URL}
       CAMUNDA_DB_USER: ${CAMUNDA_DB_USER}
       CAMUNDA_DB_HOST: ${CAMUNDA_DB_HOST:-localhost}

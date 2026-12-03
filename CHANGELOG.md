@@ -73,6 +73,10 @@ Mark  items as `Added`, `Changed`, `Fixed`, `Modified`, `Removed`, `Untested Fea
 
 * Pinned the bundled Redis to `redis:7.2.17-alpine` (BSD-3-Clause). The unpinned `redis:alpine` now resolves to Redis 8.x, which is licensed under AGPL, RSAL or SSPL.
 
+**forms-flow-web / forms-flow-web-root-config**
+
+* Security: fixed the open Dependabot npm alerts. forms-flow-web: `cross-spawn` 7.1.0, `tar` 8.0.2, `websocket-driver` 0.8.3, `ws` 8.23.1, `http-proxy-middleware` 2.0.12, `terser` 5.51.3, `i18next` 26.7.2 (direct dependency and the copy used by `@aot-technologies/formiojs`). forms-flow-web-root-config: `cross-spawn` 7.1.0, `websocket-driver` 0.8.3, `ws` 7.5.14 / 8.23.1, `http-proxy-middleware` 2.0.12, `terser` 5.51.3.
+
 *Upgrade notes:*
 
 * `formsflow_api_utils.utils.pdf.get_pdf_from_html` attaches the token only to the page's own origin plus the hosts passed in `args["auth_hosts"]`. Upgrade forms-flow-documents together with api-utils (it passes `FORMSFLOW_DOC_API_URL`, `FORMSFLOW_API_URL`, `FORMIO_URL` and `CUSTOM_SUBMISSION_URL`); other callers must pass their API hosts in `auth_hosts`.

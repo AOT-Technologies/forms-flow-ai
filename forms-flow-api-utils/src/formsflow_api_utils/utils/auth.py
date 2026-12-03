@@ -77,24 +77,56 @@ class Auth:
 
     @classmethod
     def require_custom(cls, f):
-        """Validate custom form embed token."""
+        """Validate custom form embed token.
+
+        The token must be signed (HS256) with ``FORM_EMBED_JWT_SECRET`` and carry
+        an ``exp`` claim. When ``FORM_EMBED_JWT_AUDIENCE`` or
+        ``FORM_EMBED_JWT_ISSUER`` is configured, the ``aud``/``iss`` claims are
+        required and must match. Without a configured secret every embed request
+        is rejected.
+        """
         @wraps(f)
         def decorated(*args, **kwargs):
             token = jwt.get_token_auth_header()
-            try:
-                data = pyjwt.decode(
-                    token,
-                    algorithms=["HS256"],
-                    key=current_app.config.get('FORM_EMBED_JWT_SECRET'),
-                    )
-                g.authorization_header = token
-                g.token_info = g.jwt_oidc_token_info = data
-            except PyJWTError as err:
-                raise BusinessException(ExternalError.UNAUTHORIZED)
-            except Exception as err:
-                raise err
+            data = decode_embed_token(token)
+            g.authorization_header = token
+            g.token_info = g.jwt_oidc_token_info = data
             return f(*args, **kwargs)
         return decorated
+
+
+def decode_embed_token(token):
+    """Verify a form embed token and return its claims.
+
+    Raises ``BusinessException(UNAUTHORIZED)`` when the embed secret is not
+    configured or the token is invalid, expired, or has the wrong audience/issuer.
+    """
+    secret = current_app.config.get("FORM_EMBED_JWT_SECRET")
+    if not secret:
+        current_app.logger.warning(
+            "FORM_EMBED_JWT_SECRET is not set; rejecting form embed request."
+        )
+        raise BusinessException(ExternalError.UNAUTHORIZED)
+
+    audience = current_app.config.get("FORM_EMBED_JWT_AUDIENCE") or None
+    issuer = current_app.config.get("FORM_EMBED_JWT_ISSUER") or None
+    required_claims = ["exp"]
+    if audience:
+        required_claims.append("aud")
+    if issuer:
+        required_claims.append("iss")
+    try:
+        return pyjwt.decode(
+            token,
+            key=secret,
+            algorithms=["HS256"],
+            audience=audience,
+            issuer=issuer,
+            options={"require": required_claims, "verify_aud": bool(audience)},
+        )
+    except PyJWTError as err:
+        current_app.logger.debug("Form embed token rejected: %s", err)
+        raise BusinessException(ExternalError.UNAUTHORIZED) from err
 
 auth = (
     Auth()

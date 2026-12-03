@@ -46,4 +46,10 @@ RUN chmod -R 777 /tmp/huggingface \
 
 EXPOSE 5000
 RUN chmod u+x ./entrypoint.sh
+# Run as an unprivileged user (uid 1000, group 0 so OpenShift's arbitrary
+# UIDs can also write to the app directory).
+RUN useradd --uid 1000 --gid 0 --create-home --shell /usr/sbin/nologin formsflow \
+    && chown -R 1000:0 /forms-flow-data-analysis-api/app \
+    && chmod -R g=u /forms-flow-data-analysis-api/app
+USER 1000
 ENTRYPOINT ["/bin/sh", "entrypoint.sh"]

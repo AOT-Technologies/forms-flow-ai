@@ -481,15 +481,22 @@ def get_filter_payload(
 
 
 def get_embed_token(
-    user_name="test_user", email="test@email.com", tenant_key=None, invalid=False
+    user_name="test_user",
+    email="test@email.com",
+    tenant_key=None,
+    invalid=False,
+    expires_in=300,
 ):
-    """Return token for embed APIs."""
+    """Return token for embed APIs (expires_in=None omits the exp claim)."""
+    claims = {"preferred_username": user_name, "email": email, "tenant_key": tenant_key}
+    if expires_in is not None:
+        claims["exp"] = datetime.datetime.now(
+            datetime.timezone.utc
+        ) + datetime.timedelta(seconds=expires_in)
     return json_web_token.encode(
-        {"preferred_username": user_name, "email": email, "tenant_key": tenant_key},
+        claims,
         (
-            current_app.config.get(
-                "TEST_FORM_EMBED_JWT_SECRET", "f6a69a42-7f8a-11ed-a1eb-0242ac120002"
-            )
+            current_app.config.get("FORM_EMBED_JWT_SECRET")
             if not invalid
             else "invalid-secret"
         ),

@@ -44,7 +44,7 @@ class FormResourceRenderPdf(Resource):
     """Resource to render form and submission details as html."""
 
     @staticmethod
-    @auth.require
+    @auth.has_one_of_roles([VIEW_SUBMISSIONS, ANALYZE_SUBMISSIONS_VIEW])
     @profiletime
     def get(form_id: string, submission_id: string):
         """Form rendering method."""

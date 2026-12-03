@@ -15,6 +15,14 @@ Mark  items as `Added`, `Changed`, `Fixed`, `Modified`, `Removed`, `Untested Fea
 
 * Security: during PDF generation, headless Chrome sends the user's token only to trusted formsflow origins instead of every host the page contacts.
 
+**forms-flow-documents**
+
+* Security: the HTML page from `GET /form/<form_id>/submission/<submission_id>/render` carries the calling user's own role-scoped Form.io token (from forms-flow-api `/formio/roles`) instead of the Form.io service (root) token, and the endpoint needs `view_submissions` or `analyze_submissions_view`.
+
+**forms-flow-idm (Keycloak realm)**
+
+* Security: the realm import no longer allows wildcard redirect URIs or web origins. `forms-flow-web` uses `${FORMSFLOW_WEB_URL}/*` with PKCE (`S256`) required, `forms-flow-bpm` uses `${FORMSFLOW_BPM_URL}/camunda/*`, `forms-flow-analytics` uses `${FORMSFLOW_ANALYTICS_URL}/*`; web origins are `+` (same as the redirect URIs). Direct access (password) grants are disabled. The `forms-flow-bpm` client secret comes from `KEYCLOAK_BPM_CLIENT_SECRET` instead of a fixed value. The reference exports in `realm-exports/` get the same settings (without fixed client secrets).
+
 **forms-flow-analytics**
 
 * Security: `sample.env` no longer ships default `REDASH_COOKIE_SECRET` / `REDASH_SECRET_KEY` values.
@@ -31,6 +39,7 @@ Mark  items as `Added`, `Changed`, `Fixed`, `Modified`, `Removed`, `Untested Fea
 
 * `formsflow_api_utils.utils.pdf.get_pdf_from_html` attaches the token only to the page's own origin plus the hosts passed in `args["auth_hosts"]`. Upgrade forms-flow-documents together with api-utils (it passes `FORMSFLOW_DOC_API_URL`, `FORMSFLOW_API_URL`, `FORMIO_URL` and `CUSTOM_SUBMISSION_URL`); other callers must pass their API hosts in `auth_hosts`.
 * forms-flow-analytics: `docker compose up` now fails unless `REDASH_COOKIE_SECRET` and `REDASH_SECRET_KEY` are set in `.env`. Deployments that used the old `redash-selfhosted` values must rotate both secrets (see `forms-flow-analytics/README.md`).
+* forms-flow-idm: the realm import changes apply only when the realm is first created. For a new realm, set `KEYCLOAK_BPM_CLIENT_SECRET` (same value as forms-flow-bpm, forms-flow-api and forms-flow-documents) and `FORMSFLOW_WEB_URL` / `FORMSFLOW_BPM_URL` / `FORMSFLOW_ANALYTICS_URL` in the Keycloak `.env`. For an existing realm, in the Keycloak admin console: replace `*` in the client redirect URIs with your URLs, set web origins to `+`, turn off Direct access grants, set *PKCE Method* to `S256` on `forms-flow-web`, and regenerate the `forms-flow-bpm` client secret if it is still `e4bdbd25-…`. Scripts that log in with the password grant against these clients must switch to the browser flow or a dedicated client.
 * forms-flow-bpm / forms-flow-web: `docker compose up` now fails unless `WEBSOCKET_ENCRYPT_KEY` is set in `.env`. Use the same value for forms-flow-bpm and forms-flow-web (`REACT_APP_WEBSOCKET_ENCRYPT_KEY`). Deployments that used the old public default must set a new random value (e.g. `openssl rand -hex 32`).
 * forms-flow-redis: The bundled Redis service uses `redis:7.2.17-alpine` instead of `redis:alpine`. The service name, `REDIS_URL` and the `REDIS_*` settings are unchanged. The bundled Redis has no volume and is used only as a cache, so no data migration is needed.
 

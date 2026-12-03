@@ -1,5 +1,5 @@
 # Base image
-FROM node:24.21.0-alpine as build-stage
+FROM node:26.13.1-alpine as build-stage
 
 # Set working directory
 WORKDIR /forms-flow-web-root-config/app
@@ -50,7 +50,7 @@ RUN if [ $NODE_ENV == "development" ]; then \
 
 
 # Production stage
-FROM nginx:1.30-alpine as production-stage
+FROM nginx:1.31-alpine as production-stage
 
 # Set label for image
 LABEL Name="formsflow"

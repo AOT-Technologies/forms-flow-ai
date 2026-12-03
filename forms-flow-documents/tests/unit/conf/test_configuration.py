@@ -50,3 +50,21 @@ def test_prod_config_secret_key(monkeypatch):
     monkeypatch.setenv(key, "SECRET_KEY")
     reload(config)
     assert config.ProdConfig().SECRET_KEY == "SECRET_KEY"
+
+
+@pytest.mark.parametrize("environment", ["development", "production"])
+def test_formsflow_api_url_read_outside_testing(monkeypatch, environment):
+    """Assert that non-test configurations read FORMSFLOW_API_URL.
+
+    PDF export calls {FORMSFLOW_API_URL}/formio/roles, so it must not be None.
+    """
+    monkeypatch.setenv("FORMSFLOW_API_URL", "http://api.example:5000")
+    reload(config)
+    try:
+        assert (
+            config.get_named_config(environment).FORMSFLOW_API_URL
+            == "http://api.example:5000"
+        )
+    finally:
+        monkeypatch.undo()
+        reload(config)

@@ -44,6 +44,11 @@ services:
       - KEYCLOAK_ADMIN_PASSWORD=${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD is required - set it in .env}
       - KEYCLOAK_START_MODE=${KEYCLOAK_START_MODE:-start-dev}
       - KEYCLOAK_HTTP_PATH=${KEYCLOAK_HTTP_PATH:-/auth}
+      # Used by the realm import (imports/forms-flow-ai-realm.json) on first start
+      - FORMSFLOW_WEB_URL=${FORMSFLOW_WEB_URL:-http://localhost:3000}
+      - FORMSFLOW_BPM_URL=${FORMSFLOW_BPM_URL:-http://localhost:8000}
+      - FORMSFLOW_ANALYTICS_URL=${FORMSFLOW_ANALYTICS_URL:-http://localhost:7000}
+      - KEYCLOAK_BPM_CLIENT_SECRET=${KEYCLOAK_BPM_CLIENT_SECRET:?KEYCLOAK_BPM_CLIENT_SECRET is required - set it in .env}
     ports:
       - "8080:8080"
     depends_on:

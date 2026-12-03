@@ -45,6 +45,11 @@ def create_app(
     app.jinja_environment = SandboxedFlaskEnvironment
     app.wsgi_app = ProxyFix(app.wsgi_app)
     app.config.from_object(config.CONFIGURATION[run_mode])
+    if not app.config.get("TESTING") and not app.config.get("FORMSFLOW_API_URL"):
+        raise RuntimeError(
+            "FORMSFLOW_API_URL is not set. Set it to the formsflow.ai API base URL; "
+            "PDF export needs it."
+        )
     app.logger.removeHandler(default_handler)
 
     flask_logger = setup_logging(

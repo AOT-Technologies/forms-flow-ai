@@ -36,6 +36,22 @@ Mark  items as `Added`, `Changed`, `Fixed`, `Modified`, `Removed`, `Untested Fea
 
 * Security: `sample.env` no longer ships default `REDASH_COOKIE_SECRET` / `REDASH_SECRET_KEY` values.
 
+**forms-flow-api / forms-flow-web (anonymous drafts)**
+
+* Security: `PUT /public/application/<id>` and `PUT /public/application/<id>/submit` require the draft's `_id` (returned by `POST /public/draft`) as `draftToken` in the body, and only work on anonymous drafts. forms-flow-web sends it automatically. The web app's anonymous draft submit now calls `/public/application/<id>/submit` (it called a non-existent `/create` route).
+
+**forms-flow-api / forms-flow-documents / forms-flow-data-layer**
+
+* Security: responses carry `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and `Strict-Transport-Security`; JSON responses from forms-flow-api and forms-flow-documents also carry `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`. forms-flow-data-layer no longer sends the uvicorn `Server` header.
+
+**forms-flow-data-layer**
+
+* Security: GraphQL submission filters accept only scalar values and plain field names (no MongoDB operators such as `$ne` / `$where`), string filters are matched literally (regex-escaped), and `selectedFormFields`, `sortBy` and `sortOrder` are validated.
+
+**forms-flow-web-root-config**
+
+* Security: the Content-Security-Policy adds `object-src 'none'`, `base-uri 'self'` and `frame-ancestors 'self'` and drops `filesystem:`. `'unsafe-inline'` and `'unsafe-eval'` remain (single-spa import map and form.io client-side evaluation); removing them is planned for 8.x.
+
 **forms-flow-bpm / forms-flow-web-root-config**
 
 * Security: Docker Compose files, `sample.env` files and `config.sample.js` no longer ship a default `WEBSOCKET_ENCRYPT_KEY`.
@@ -71,6 +87,7 @@ Mark  items as `Added`, `Changed`, `Fixed`, `Modified`, `Removed`, `Untested Fea
 * Docker Compose: `docker compose up` now fails unless the secrets and passwords listed above are set in `.env` (see the `## Required` entries in each `sample.env`). Existing installations keep their current database passwords; copy them into `.env`.
 * Non-root images: volumes or bind mounts that a container writes to must be writable by uid `1000` / gid `0` (`101` for forms-flow-web-root-config). An existing `keycloak_custom_data` volume created by an older image is owned by root; recreate it (`docker volume rm <project>_keycloak_custom_data`) or `chown -R 1000:0` its contents.
 * forms-flow-redis: The bundled Redis service uses `redis:7.2.17-alpine` instead of `redis:alpine`. The service name, `REDIS_URL` and the `REDIS_*` settings are unchanged. The bundled Redis has no volume and is used only as a cache, so no data migration is needed.
+* Anonymous drafts: custom clients that call the public draft update/submit APIs must send `draftToken` (the `_id` from `POST /public/draft`). Data-layer submission search treats filter text literally; regular-expression searches are no longer supported.
 
 ## 8.0.0 
 

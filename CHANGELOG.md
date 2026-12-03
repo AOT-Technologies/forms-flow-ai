@@ -19,6 +19,11 @@ Mark  items as `Added`, `Changed`, `Fixed`, `Modified`, `Removed`, `Untested Fea
 
 * Security: caller-supplied PDF templates are rendered in a Jinja sandbox (`ImmutableSandboxedEnvironment`) with no access to Flask `config`, `request`, `session` or `g`. Unsafe templates are rejected with `400 TEMPLATE_UNSAFE`, and temporary template files are always removed.
 
+**forms-flow-documents / forms-flow-data-analysis-api / forms-flow-data-layer**
+
+* Fixed Docker image builds: `opentelemetry-*` instrumentation and `opentelemetry-semantic-conventions` pinned to `0.66b2` (required by `opentelemetry-sdk` 1.45.2); data-layer `typer` 0.29.3 and `rich-toolkit` 0.20.6 (required by `fastapi-cli` 0.0.32). The images can be rebuilt with the latest Debian security updates again.
+* Known container scan findings: forms-flow-bpm uses Spring Framework 6.2.19, Spring Security 6.5.11 and Spring Cloud 4.3.3 (latest releases of their lines); the open Spring CVEs are fixed only in Spring Framework 7 / Spring Boot 4. The Debian 13 packages flagged in the documents and data-layer images (libxml2, cups, cyrus-sasl2, acl, attr) have no Debian fix yet and are picked up on rebuild once released.
+
 **forms-flow-api-utils**
 
 * Security: during PDF generation, headless Chrome sends the user's token only to trusted formsflow origins instead of every host the page contacts.

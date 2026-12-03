@@ -29,7 +29,7 @@ Mark  items as `Added`, `Changed`, `Fixed`, `Modified`, `Removed`, `Untested Fea
 
 **forms-flow-web / forms-flow-web-root-config**
 
-* Security: fixed the open Dependabot npm alerts. forms-flow-web: `cross-spawn` 7.1.0, `tar` 8.0.2, `websocket-driver` 0.8.1, `ws` 8.23.1, `http-proxy-middleware` 2.0.12, `terser` 5.51.3, `i18next` 26.7.2 (direct dependency and the copy used by `@aot-technologies/formiojs`). forms-flow-web-root-config: `cross-spawn` 7.1.0, `websocket-driver` 0.8.1, `ws` 7.5.14 / 8.23.1, `http-proxy-middleware` 2.0.12, `terser` 5.51.3.
+* Security: fixed the open Dependabot npm alerts. forms-flow-web: `cross-spawn` 7.1.0, `tar` 8.0.2, `websocket-driver` 0.8.3, `ws` 8.23.1, `http-proxy-middleware` 2.0.12, `terser` 5.51.3, `i18next` 26.7.2 (direct dependency and the copy used by `@aot-technologies/formiojs`). forms-flow-web-root-config: `cross-spawn` 7.1.0, `websocket-driver` 0.8.3, `ws` 7.5.14 / 8.23.1, `http-proxy-middleware` 2.0.12, `terser` 5.51.3.
 
 *Upgrade notes:*
 

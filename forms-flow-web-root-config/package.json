@@ -56,6 +56,6 @@
     "cross-spawn": "7.1.0",
     "http-proxy-middleware": "2.0.12",
     "terser": "5.51.3",
-    "websocket-driver": "0.8.1"
+    "websocket-driver": "^0.8.3"
   }
 }

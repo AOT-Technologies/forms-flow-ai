@@ -41,17 +41,21 @@ def verify_public_draft_access(application_id: int, payload: dict) -> None:
     the same error so that drafts cannot be enumerated.
     """
     draft_token = payload.pop(DRAFT_TOKEN_KEY, None) if payload else None
-    draft = Draft.get_draft_by_application_id(application_id)
     application = Application.find_by_id(
         application_id=application_id, user_id=ANONYMOUS_USER
     )
-    if (
-        not isinstance(draft_token, str)
-        or draft is None
-        or application is None
-        or not application.is_draft
-        or application.created_by != ANONYMOUS_USER
-        or not hmac.compare_digest(str(draft._id), draft_token)
+    is_anonymous_draft = bool(
+        application
+        and application.is_draft
+        and application.created_by == ANONYMOUS_USER
+    )
+    draft_record = Draft.get_draft_by_application_id(application_id)
+    expected_token = str(getattr(draft_record, "_id", "") or "")
+    if not (
+        is_anonymous_draft
+        and expected_token
+        and isinstance(draft_token, str)
+        and hmac.compare_digest(expected_token, draft_token)
     ):
         raise BusinessException(BusinessErrorCode.PERMISSION_DENIED)
 

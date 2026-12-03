@@ -35,6 +35,15 @@ from formsflow_documents.utils.sandbox import (
     harden_flask_templates,
 )
 
+# (header, value) pairs added to every response
+SECURITY_HEADERS = (
+    ("X-Frame-Options", "DENY"),
+    ("X-Content-Type-Options", "nosniff"),
+    ("Referrer-Policy", "no-referrer"),
+    ("Strict-Transport-Security", "max-age=31536000; includeSubDomains"),
+)
+JSON_CSP = "default-src 'none'; frame-ancestors 'none'"
+
 
 def create_app(
     run_mode=os.getenv("FLASK_ENV", "production")
@@ -93,18 +102,11 @@ def create_app(
 
     @app.after_request
     def add_additional_headers(response):  # pylint: disable=unused-variable
-        response.headers["X-Frame-Options"] = "DENY"
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["Referrer-Policy"] = "no-referrer"
-        response.headers["Strict-Transport-Security"] = (
-            "max-age=31536000; includeSubDomains"
-        )
+        for name, value in SECURITY_HEADERS:
+            response.headers[name] = value
         if response.mimetype == "application/json":
-            # JSON is never rendered as a page; HTML pages (Swagger UI, the
-            # render endpoint) keep their own script requirements.
-            response.headers["Content-Security-Policy"] = (
-                "default-src 'none'; frame-ancestors 'none'"
-            )
+            # Only JSON gets the deny-all CSP; the render page runs form.io JS.
+            response.headers["Content-Security-Policy"] = JSON_CSP
         return response
 
     @app.after_request

@@ -4,12 +4,22 @@ from http import HTTPStatus
 
 from flask import request
 from flask_restx import Namespace, Resource, fields
-from formsflow_api_utils.utils import auth, cors_preflight, profiletime
+from formsflow_api_utils.utils import (
+    ADMIN,
+    MANAGE_ORGANIZATION,
+    MANAGE_ROLES,
+    MANAGE_USERS,
+    auth,
+    cors_preflight,
+    profiletime,
+)
 
 from formsflow_api.schemas import ThemeCustomizationSchema
 from formsflow_api.services import ThemeCustomizationService
 
 theme_schema = ThemeCustomizationSchema()
+# Theme settings apply to every user of the tenant, so only admins may change them.
+THEME_ADMIN_ROLES = [ADMIN, MANAGE_ORGANIZATION, MANAGE_ROLES, MANAGE_USERS]
 
 API = Namespace("Themes", description="Theme Customization APIs.")
 
@@ -41,7 +51,7 @@ class ThemeCustomizationResource(Resource):
     """Resource to manage create update and get theme."""
 
     @staticmethod
-    @auth.require
+    @auth.has_one_of_roles(THEME_ADMIN_ROLES)
     @profiletime
     @API.doc(
         responses={
@@ -62,7 +72,7 @@ class ThemeCustomizationResource(Resource):
         return response, status
 
     @staticmethod
-    @auth.require
+    @auth.has_one_of_roles(THEME_ADMIN_ROLES)
     @profiletime
     @API.doc(
         responses={

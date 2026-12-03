@@ -7,6 +7,14 @@ Mark  items as `Added`, `Changed`, `Fixed`, `Modified`, `Removed`, `Untested Fea
 
 `Fixed`
 
+**forms-flow-api**
+
+* Security: `POST /application/<id>/history` accepts the workflow engine's service account (which records the acting user) or users with `manage_tasks`; for users, `submittedBy` is always the caller.
+* Security: theme create and update (`POST`/`PUT /themes`) need an admin permission (`admin`, `manage_organization`, `manage_roles` or `manage_users`), and `themeJson`, `logoData`, `applicationTitle` and `logoName` are validated against CSS/markup injection.
+* Security: `GET`/`POST /authorizations/<type>` need a role for that type: `manage_dashboard_authorizations` (dashboard), `create_designs` / `view_designs` (form, designer, application; writes need `create_designs`), `create_filters` / `manage_all_filters` (filter).
+* Security: `POST /tasks/task-outcome-configuration` needs `manage_tasks`, `create_designs` or `manage_advance_workflows`.
+* Security: `GET /groups` needs `manage_dashboard_authorizations`, `manage_roles`, `manage_users` or `admin`.
+
 **forms-flow-documents**
 
 * Security: caller-supplied PDF templates are rendered in a Jinja sandbox (`ImmutableSandboxedEnvironment`) with no access to Flask `config`, `request`, `session` or `g`. Unsafe templates are rejected with `400 TEMPLATE_UNSAFE`, and temporary template files are always removed.
@@ -43,6 +51,7 @@ Mark  items as `Added`, `Changed`, `Fixed`, `Modified`, `Removed`, `Untested Fea
 *Upgrade notes:*
 
 * `formsflow_api_utils.utils.pdf.get_pdf_from_html` attaches the token only to the page's own origin plus the hosts passed in `args["auth_hosts"]`. Upgrade forms-flow-documents together with api-utils (it passes `FORMSFLOW_DOC_API_URL`, `FORMSFLOW_API_URL`, `FORMIO_URL` and `CUSTOM_SUBMISSION_URL`); other callers must pass their API hosts in `auth_hosts`.
+* forms-flow-api: integrations that call the endpoints above with a user token need the listed permission. Theme records that contain `<`, `>`, `{`, `}`, `;`, `expression(`, `javascript:` or non-http(s)/`data:image` URLs can no longer be saved; existing records are still served.
 * forms-flow-analytics: `docker compose up` now fails unless `REDASH_COOKIE_SECRET` and `REDASH_SECRET_KEY` are set in `.env`. Deployments that used the old `redash-selfhosted` values must rotate both secrets (see `forms-flow-analytics/README.md`).
 * forms-flow-bpm / forms-flow-web: `docker compose up` now fails unless `WEBSOCKET_ENCRYPT_KEY` is set in `.env`. Use the same value for forms-flow-bpm and forms-flow-web (`REACT_APP_WEBSOCKET_ENCRYPT_KEY`). Deployments that used the old public default must set a new random value (e.g. `openssl rand -hex 32`).
 * forms-flow-api: set `FORMIO_JWT_SECRET` to the same unique value as forms-flow-forms; the API no longer starts with it unset or set to `--- change me now ---`. Rotate it in both services if the default was in use.

@@ -57,6 +57,11 @@ def check_authorization_type_access(auth_type: str, access: str) -> None:
         raise BusinessException(BusinessErrorCode.PERMISSION_DENIED)
 
 
+# Authorization types whose resourceId is a form; changing them needs designer
+# access to that form, not only the role.
+FORM_RESOURCE_AUTH_TYPES = {"FORM", "DESIGNER", "APPLICATION"}
+
+
 resource_details_model = API.model("resource_details", {"name": fields.String()})
 
 
@@ -136,10 +141,15 @@ class AuthorizationList(Resource):
         ```
         """
         check_authorization_type_access(auth_type, "write")
+        payload = request.get_json()
+        if not isinstance(payload, dict):
+            raise BusinessException(BusinessErrorCode.INVALID_INPUT)
+        if auth_type.upper() in FORM_RESOURCE_AUTH_TYPES:
+            auth_service.ensure_designer_access(payload.get("resourceId"))
         return (
             auth_service.create_authorization(
                 auth_type.upper(),
-                request.get_json(),
+                payload,
                 bool(auth.has_role([CREATE_DESIGNS])),
             ),
             HTTPStatus.OK,
@@ -275,6 +285,9 @@ class AuthorizationListById(Resource):
     def post(resource_id: str):
         """Create or Update Authoization of Form by id."""
         data = request.get_json()
+        # Every authorization in the body must be for the form in the URL, and
+        # the caller needs designer access to that form.
+        auth_service.validate_resource_authorization_data(data, resource_id)
         AuthorizationService.create_or_update_resource_authorization(
             data, bool(auth.has_role([CREATE_DESIGNS]))
         )

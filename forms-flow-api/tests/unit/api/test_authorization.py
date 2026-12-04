@@ -11,6 +11,7 @@ from formsflow_api_utils.utils import (
     get_token,
 )
 
+from formsflow_api.models import Authorization, AuthType
 from tests.utilities.base_test import factory_auth
 
 
@@ -143,6 +144,8 @@ class TestAuthorizationResource:
             "Authorization": f"Bearer {token}",
             "content-type": "application/json",
         }
+        # Designer access for all designers, as created with the form.
+        factory_auth("1234", {}, "designer", [])
         auth_payload = {
             "resourceId": "1234",
             "resourceDetails": {},
@@ -209,3 +212,95 @@ class TestAuthorizationResource:
         headers = {"Authorization": f"Bearer {token}"}
         response = client.get("/authorizations/unknown", headers=headers)
         assert response.status_code == 400
+
+    def test_form_authorization_needs_designer_access(
+        self, app, client, session, jwt
+    ):
+        """create_designs alone cannot change another form's authorizations."""
+        factory_auth("5678", {}, "designer", ["/formsflow/other-designers"])
+        token = get_token(jwt, role=CREATE_DESIGNS, username="designer2")
+        headers = {
+            "Authorization": f"Bearer {token}",
+            "content-type": "application/json",
+        }
+        for resource_id in ("5678", "no-designer-row"):
+            payload = {"resourceId": resource_id, "resourceDetails": {}, "roles": []}
+            for auth_type in ("form", "designer", "application"):
+                response = client.post(
+                    f"/authorizations/{auth_type}",
+                    headers=headers,
+                    data=json.dumps(payload),
+                )
+                assert response.status_code == 403
+        # No designer row was created for the caller.
+        assert (
+            Authorization.query.filter(
+                Authorization.auth_type == AuthType.DESIGNER,
+                Authorization.resource_id.in_(["5678", "no-designer-row"]),
+                Authorization.created_by == "designer2",
+            ).count()
+            == 0
+        )
+
+    def test_form_authorization_with_designer_role(self, app, client, session, jwt):
+        """A designer with access through a role can change the form's authorizations."""
+        factory_auth("5678", {}, "designer", ["/formsflow/other-designers"])
+        token = get_token(
+            jwt,
+            role=CREATE_DESIGNS,
+            username="designer2",
+            roles=["/formsflow/other-designers"],
+        )
+        headers = {
+            "Authorization": f"Bearer {token}",
+            "content-type": "application/json",
+        }
+        payload = {"resourceId": "5678", "resourceDetails": {}, "roles": ["clerk"]}
+        response = client.post(
+            "/authorizations/form", headers=headers, data=json.dumps(payload)
+        )
+        assert response.status_code == 200
+
+    def test_resource_authorization_needs_designer_access(
+        self, app, client, session, jwt
+    ):
+        """POST /authorizations/resource/<id> checks access and the resource ids."""
+        factory_auth("5678", {}, "designer", ["/formsflow/other-designers"])
+        body = {
+            auth_type: {"resourceId": "5678", "resourceDetails": {}, "roles": []}
+            for auth_type in ("application", "designer", "form")
+        }
+        token = get_token(jwt, role=CREATE_DESIGNS, username="designer2")
+        headers = {
+            "Authorization": f"Bearer {token}",
+            "content-type": "application/json",
+        }
+        response = client.post(
+            "/authorizations/resource/5678", headers=headers, data=json.dumps(body)
+        )
+        assert response.status_code == 403
+
+        token = get_token(
+            jwt,
+            role=CREATE_DESIGNS,
+            username="designer2",
+            roles=["/formsflow/other-designers"],
+        )
+        headers = {
+            "Authorization": f"Bearer {token}",
+            "content-type": "application/json",
+        }
+        # Every entry must be for the form in the URL.
+        mismatched = {**body, "form": {**body["form"], "resourceId": "other-form"}}
+        response = client.post(
+            "/authorizations/resource/5678",
+            headers=headers,
+            data=json.dumps(mismatched),
+        )
+        assert response.status_code == 400
+
+        body["designer"]["roles"] = ["/formsflow/other-designers"]
+        response = client.post(
+            "/authorizations/resource/5678", headers=headers, data=json.dumps(body)
+        )
+        assert response.status_code == 200

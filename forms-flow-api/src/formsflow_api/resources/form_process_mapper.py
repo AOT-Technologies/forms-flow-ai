@@ -548,6 +548,12 @@ class FormResourceById(Resource):
 
         # Get the parentFormId as resource id from mapper data if authorization data is provided
         resource_id = mapper_data.get("parentFormId") if authorization_data else None
+        if authorization_data:
+            # Check before anything is saved: the authorizations must be for this
+            # form and the caller needs designer access to it.
+            AuthorizationService().validate_resource_authorization_data(
+                authorization_data, resource_id
+            )
         task_variable = mapper_data.get("taskVariables", [])
 
         # If task variables are present, update filter variables and serialize them

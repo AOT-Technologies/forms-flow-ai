@@ -6,7 +6,6 @@ from flask import request
 from flask_restx import Namespace, Resource, fields
 from formsflow_api_utils.utils import (
     ADMIN,
-    MANAGE_ORGANIZATION,
     MANAGE_ROLES,
     MANAGE_USERS,
     auth,
@@ -19,7 +18,7 @@ from formsflow_api.services import ThemeCustomizationService
 
 theme_schema = ThemeCustomizationSchema()
 # Theme settings apply to every user of the tenant, so only admins may change them.
-THEME_ADMIN_ROLES = [ADMIN, MANAGE_ORGANIZATION, MANAGE_ROLES, MANAGE_USERS]
+THEME_ADMIN_ROLES = [ADMIN, MANAGE_ROLES, MANAGE_USERS]
 
 API = Namespace("Themes", description="Theme Customization APIs.")
 

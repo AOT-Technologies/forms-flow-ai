@@ -2,7 +2,11 @@
 
 import json
 
-from formsflow_api_utils.utils import CREATE_SUBMISSIONS, MANAGE_TASKS, get_token
+from formsflow_api_utils.utils import (
+    CREATE_SUBMISSIONS,
+    MANAGE_TASKS,
+    get_token,
+)
 
 from tests.utilities.base_test import task_outcome_config_payload
 

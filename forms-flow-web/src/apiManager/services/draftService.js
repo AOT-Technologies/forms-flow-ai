@@ -109,8 +109,9 @@ export const publicDraftUpdate = (data, ...rest) => {
     RequestService.httpPUTRequestWithoutToken(URL, withDraftToken(data, getState))
       .then((res) => {
         if (res.data) {
+          // The response is only a status message. Keep the draft from creation in
+          // the store: its _id is the draftToken, its applicationId the URL id.
           done(null, res.data);
-          dispatch(setDraftSubmission(res.data)); 
         } else {
           done("Error Posting data");
         }

@@ -419,7 +419,10 @@ const doProcessActions = (submission, draftId, ownProps, formId) => {
     dispatch(resetSubmissions("submission"));
     const data = getProcessReq(form, submission._id, origin, submission?.data);
     //To Be Done need to detail test of draft for public user and authenticated user
-    const draftIdToUse = isAuth ? draftId || state.draft?.draftSubmission?.applicationId : draftId;
+    // The public submit URL takes the application id, not the draft's own id.
+    const draftIdToUse = isAuth
+      ? draftId || state.draft?.draftSubmission?.applicationId
+      : state.draft?.draftSubmission?.applicationId;
     let isDraftCreated = Boolean(draftIdToUse);
     const applicationCreateAPI = selectApplicationCreateAPI(
       isAuth,

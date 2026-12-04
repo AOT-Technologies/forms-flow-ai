@@ -364,11 +364,10 @@ class AuthorizationService:
             return self._as_dict(auth)
         return None
 
-    @user_context
-    def get_auth_list_by_id(self, resource_id, **kwargs):
-        """Get authorization list for given resource id."""
-        user: UserContext = kwargs["user"]
-        auth_designer_details = Authorization.find_resource_by_id(
+    @staticmethod
+    def _find_designer_access(resource_id, user: UserContext):
+        """Return the DESIGNER authorization that gives the user access, if any."""
+        return Authorization.find_resource_by_id(
             auth_type=AuthType.DESIGNER.value,
             resource_id=resource_id,
             roles=user.group_or_roles,
@@ -376,6 +375,38 @@ class AuthorizationService:
             user_name=user.user_name,
             include_created_by=True,
         )
+
+    @user_context
+    def ensure_designer_access(self, resource_id, **kwargs) -> None:
+        """Raise PERMISSION_DENIED unless the user may design this form resource.
+
+        The create_designs role alone is not enough to change a form's
+        authorizations: the user also needs designer access to that form.
+        """
+        user: UserContext = kwargs["user"]
+        if not resource_id or not self._find_designer_access(str(resource_id), user):
+            raise BusinessException(BusinessErrorCode.PERMISSION_DENIED)
+
+    def validate_resource_authorization_data(self, data, resource_id) -> None:
+        """Check a {"application": {...}, "designer": {...}, "form": {...}} body.
+
+        Every entry must be for ``resource_id`` and the caller needs designer
+        access to it.
+        """
+        if not isinstance(data, dict) or not resource_id:
+            raise BusinessException(BusinessErrorCode.INVALID_INPUT)
+        for auth_data in data.values():
+            if not isinstance(auth_data, dict) or str(
+                auth_data.get("resourceId")
+            ) != str(resource_id):
+                raise BusinessException(BusinessErrorCode.INVALID_INPUT)
+        self.ensure_designer_access(resource_id)
+
+    @user_context
+    def get_auth_list_by_id(self, resource_id, **kwargs):
+        """Get authorization list for given resource id."""
+        user: UserContext = kwargs["user"]
+        auth_designer_details = self._find_designer_access(resource_id, user)
         if auth_designer_details:
             auth_details = Authorization.find_auth_list_by_id(
                 resource_id, user.tenant_key

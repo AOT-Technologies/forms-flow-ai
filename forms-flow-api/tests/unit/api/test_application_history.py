@@ -12,7 +12,7 @@ from formsflow_api_utils.utils import (
 )
 from formsflow_api_utils.utils.test_utils import token_header
 
-from formsflow_api.models import Application
+from formsflow_api.models import Application, FormProcessMapper
 
 
 def get_history_create_payload():
@@ -23,6 +23,32 @@ def get_history_create_payload():
         "formUrl": "http://testsample.com/form/23/submission/3423",
         "submittedBy": "client",
     }
+
+
+def create_application(created_by="client", tenant=None, is_draft=False):
+    """Create a form mapper and an application; return the application id."""
+    mapper = FormProcessMapper(
+        form_id="23",
+        form_name="History test form",
+        process_key="test",
+        process_name="test",
+        status="active",
+        created_by="test-user",
+        form_type="form",
+        parent_form_id="23",
+        tenant=tenant,
+    )
+    mapper.save()
+    application = Application(
+        application_status="New",
+        submission_id="3423",
+        form_process_mapper_id=mapper.id,
+        created_by=created_by,
+        latest_form_id="23",
+        is_draft=is_draft,
+    )
+    application.save()
+    return application.id
 
 
 def test_get_application_history_unauthorized(app, client, session):
@@ -53,10 +79,11 @@ def get_service_account_token(jwt, username="service-account-forms-flow-bpm", **
 
 def test_post_application_history_create_method(app, client, session, jwt):
     """Tests the application history create method."""
+    app_id = create_application()
     token = get_token(jwt, role=MANAGE_TASKS)
     headers = {"Authorization": f"Bearer {token}", "content-type": "application/json"}
     new_application = client.post(
-        "/application/1/history",
+        f"/application/{app_id}/history",
         headers=headers,
         json=get_history_create_payload(),
     )
@@ -69,15 +96,16 @@ def test_post_application_history_create_method(app, client, session, jwt):
 
 def test_get_application_history(app, client, session, jwt):
     """Get the json request for application /application/{application_id}/history."""
+    app_id = create_application()
     token = get_token(jwt, role=SUBMISSION_VIEW_HISTORY, roles=[MANAGE_TASKS])
     headers = {"Authorization": f"Bearer {token}", "content-type": "application/json"}
     new_entry = client.post(
-        "/application/1/history",
+        f"/application/{app_id}/history",
         headers=headers,
         json=get_history_create_payload(),
     )
     assert new_entry.status_code == 201
-    rv = client.get("/application/1/history", headers=headers)
+    rv = client.get(f"/application/{app_id}/history", headers=headers)
     assert rv.status_code == 200
     assert isinstance(rv.json, Dict)
     assert isinstance(rv.json["applications"], List)
@@ -90,14 +118,15 @@ def test_get_application_history(app, client, session, jwt):
 
 def test_application_history_get_un_authorized(app, client, session, jwt):
     """Tests if the get endpoint is accessible without authentication."""
+    app_id = create_application()
     token = get_token(jwt, role=MANAGE_TASKS)
     headers = {"Authorization": f"Bearer {token}", "content-type": "application/json"}
     new_entry = client.post(
-        "/application/1/history", headers=headers, json=get_history_create_payload()
+        f"/application/{app_id}/history", headers=headers, json=get_history_create_payload()
     )
     assert new_entry.status_code == 201
     # sending get request withouttoken
-    rv = client.get("/application/1/history")
+    rv = client.get(f"/application/{app_id}/history")
     assert rv.status_code == 401
 
 
@@ -136,11 +165,12 @@ def test_post_application_history_requires_manage_tasks(app, client, session, jw
 
 def test_post_application_history_records_calling_user(app, client, session, jwt):
     """For users, the body submittedBy is ignored and the caller is recorded."""
+    app_id = create_application()
     token = get_token(jwt, role=MANAGE_TASKS, username="reviewer1")
     headers = {"Authorization": f"Bearer {token}", "content-type": "application/json"}
     payload = get_history_create_payload()
     payload["submittedBy"] = "someone-else"
-    rv = client.post("/application/1/history", headers=headers, json=payload)
+    rv = client.post(f"/application/{app_id}/history", headers=headers, json=payload)
     assert rv.status_code == 201
     assert rv.json["submittedBy"] == "reviewer1"
 
@@ -164,3 +194,50 @@ def test_post_application_history_fake_service_account(app, client, session, jwt
         "/application/1/history", headers=headers, json=get_history_create_payload()
     )
     assert rv.status_code == 403
+
+
+def test_post_application_history_unknown_application(app, client, session, jwt):
+    """A user cannot write history for an application that does not exist."""
+    token = get_token(jwt, role=MANAGE_TASKS)
+    headers = {"Authorization": f"Bearer {token}", "content-type": "application/json"}
+    rv = client.post(
+        "/application/987654/history",
+        headers=headers,
+        json=get_history_create_payload(),
+    )
+    assert rv.status_code == 400
+
+
+def test_post_application_history_other_tenant(app, client, session, jwt):
+    """A user cannot write history for an application of another tenant."""
+    app_id = create_application(tenant="tenant-a")
+    token = get_token(jwt, role=MANAGE_TASKS, tenant_key="tenant-b")
+    headers = {"Authorization": f"Bearer {token}", "content-type": "application/json"}
+    rv = client.post(
+        f"/application/{app_id}/history",
+        headers=headers,
+        json=get_history_create_payload(),
+    )
+    assert rv.status_code == 400
+
+    token = get_token(jwt, role=MANAGE_TASKS, tenant_key="tenant-a")
+    headers = {"Authorization": f"Bearer {token}", "content-type": "application/json"}
+    rv = client.post(
+        f"/application/{app_id}/history",
+        headers=headers,
+        json=get_history_create_payload(),
+    )
+    assert rv.status_code == 201
+
+
+def test_post_application_history_other_users_draft(app, client, session, jwt):
+    """A user cannot write history for someone else's draft."""
+    app_id = create_application(created_by="someone-else", is_draft=True)
+    token = get_token(jwt, role=MANAGE_TASKS, username="reviewer1")
+    headers = {"Authorization": f"Bearer {token}", "content-type": "application/json"}
+    rv = client.post(
+        f"/application/{app_id}/history",
+        headers=headers,
+        json=get_history_create_payload(),
+    )
+    assert rv.status_code == 400

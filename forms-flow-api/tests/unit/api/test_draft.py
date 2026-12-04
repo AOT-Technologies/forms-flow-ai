@@ -177,10 +177,12 @@ def test_anonymous_drafts(app, client, session, jwt):
     assert draft is not None
     assert application is not None
     assert application.created_by == ANONYMOUS_USER
+    draft_token = response.json.get("_id")
+    assert draft_token == str(draft._id)
     response = client.put(
         f"/public/application/{draft.application_id}/submit",
         headers=headers,
-        json=get_application_create_payload(form_id),
+        json={**get_application_create_payload(form_id), "draftToken": draft_token},
     )
 
     assert response.status_code == 200
@@ -207,6 +209,69 @@ def test_anonymous_drafts(app, client, session, jwt):
         "details": [],
         "message": BusinessErrorCode.PERMISSION_DENIED.message,
     }
+
+
+def test_anonymous_draft_requires_draft_token(app, client, session, jwt):
+    """Anonymous drafts can only be changed with the token returned on creation."""
+    form = FormProcessMapper(**get_anonymous_form_model_object())
+    form.save()
+    form_id = form.form_id
+    headers = {"content-type": "application/json"}
+    first = client.post(
+        "/public/draft", headers=headers, json=get_draft_create_payload(form_id)
+    )
+    second = client.post(
+        "/public/draft", headers=headers, json=get_draft_create_payload(form_id)
+    )
+    assert first.status_code == 201 and second.status_code == 201
+    app_id = first.json.get("applicationId")
+    update = {"data": {"textField": "changed"}}
+
+    # Update with the matching token works.
+    rv = client.put(
+        f"/public/application/{app_id}",
+        headers=headers,
+        json={**update, "draftToken": first.json.get("_id")},
+    )
+    assert rv.status_code == 200
+
+    # Missing, wrong, non-ASCII or another draft's token is rejected, for update
+    # and submit, with the same 403 (not a 500).
+    for token in (None, "not-a-token", "é", 12345, second.json.get("_id")):
+        body = {**update, "draftToken": token} if token else update
+        rv = client.put(f"/public/application/{app_id}", headers=headers, json=body)
+        assert rv.status_code == 403
+        submit = {**get_application_create_payload(form_id)}
+        if token:
+            submit["draftToken"] = token
+        rv = client.put(
+            f"/public/application/{app_id}/submit", headers=headers, json=submit
+        )
+        assert rv.status_code == 403
+
+    # A body that is not a JSON object is rejected the same way.
+    for path in (f"/public/application/{app_id}", f"/public/application/{app_id}/submit"):
+        rv = client.put(path, headers=headers, json=["draftToken"])
+        assert rv.status_code == 403
+
+
+def test_public_draft_endpoints_reject_user_drafts(
+    app, client, session, jwt, create_mapper
+):
+    """A logged-in user's draft can never be changed through the public endpoints."""
+    form_id = create_mapper["formId"]
+    token = get_token(jwt, role=CREATE_SUBMISSIONS)
+    headers = {"Authorization": f"Bearer {token}", "content-type": "application/json"}
+    response = client.post(
+        "/draft", headers=headers, json=get_draft_create_payload(form_id)
+    )
+    assert response.status_code == 201
+    rv = client.put(
+        f"/public/application/{response.json.get('applicationId')}",
+        headers={"content-type": "application/json"},
+        json={"data": {}, "draftToken": response.json.get("_id")},
+    )
+    assert rv.status_code == 403
 
 
 def test_delete_draft(app, client, session, jwt, create_mapper):

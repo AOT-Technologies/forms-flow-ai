@@ -106,3 +106,16 @@ def mock_redis_client():
         return_value=mock_redis,
     ) as _mock:  # noqa
         yield mock_redis
+
+
+USER_FORMIO_TOKEN = "user-scoped-formio-token"
+
+
+@pytest.fixture
+def mock_user_formio_token():
+    """Mock the per-user Form.io token fetched from forms-flow-api /formio/roles."""
+    with patch(
+        "formsflow_documents.services.pdf.PDFService.get_user_formio_token",
+        return_value=USER_FORMIO_TOKEN,
+    ) as _mock:
+        yield _mock

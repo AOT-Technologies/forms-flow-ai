@@ -75,6 +75,12 @@ RUN apk upgrade --no-cache && apk add --no-cache bash
 # Set execute permission for env.sh
 RUN chmod +x /usr/share/nginx/html/config/env.sh
 
+# Run as the unprivileged nginx user (uid 101). nginx.conf listens on 8080 and
+# keeps its pid/temp files in /tmp; env.sh rewrites config.js at startup.
+RUN chown -R nginx:0 /usr/share/nginx/html/config /var/cache/nginx \
+    && chmod -R g=u /usr/share/nginx/html/config /var/cache/nginx
+USER 101
+
 # Start Nginx server with environment setup
 CMD ["/bin/bash", "-c", "nginx -g \"daemon off;\""]
 # CMD ["/bin/bash", "-c", "/usr/share/nginx/html/config/env.sh && nginx -g \"daemon off;\""]

@@ -1,3 +1,4 @@
+import re
 from typing import Any, Dict, List, Optional, Tuple
 
 import strawberry
@@ -11,6 +12,41 @@ from src.models.webapi.application import Application
 from src.utils import get_logger, convert_datetimes_to_string
 
 logger = get_logger(__name__)
+
+# Form field names / paths: no "$" (MongoDB operators) and no empty segments.
+FIELD_NAME_PATTERN = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)*$")
+MAX_FILTER_VALUE_LENGTH = 200
+SCALAR_TYPES = (str, int, float, bool)
+
+
+def validate_submission_query(
+    filters: Optional[Any],
+    selected_form_fields: Optional[List[str]],
+    sort_by: Optional[str],
+    sort_order: Optional[str],
+) -> None:
+    """Reject filters that could inject MongoDB operators or odd field paths.
+
+    Filter values must be plain scalars (no objects/arrays such as {"$ne": ...});
+    field names must be simple dotted form field paths.
+    """
+    if filters is not None:
+        if not isinstance(filters, dict):
+            raise ValueError("filters must be an object of field: value pairs.")
+        for field, value in filters.items():
+            if not isinstance(field, str) or not FIELD_NAME_PATTERN.match(field):
+                raise ValueError(f"Invalid filter field: {field!r}")
+            if value is not None and not isinstance(value, SCALAR_TYPES):
+                raise ValueError(f"Filter value for {field!r} must be a scalar.")
+            if isinstance(value, str) and len(value) > MAX_FILTER_VALUE_LENGTH:
+                raise ValueError(f"Filter value for {field!r} is too long.")
+    for field in selected_form_fields or []:
+        if not isinstance(field, str) or not FIELD_NAME_PATTERN.match(field):
+            raise ValueError(f"Invalid selected form field: {field!r}")
+    if sort_by and not FIELD_NAME_PATTERN.match(sort_by):
+        raise ValueError(f"Invalid sort field: {sort_by!r}")
+    if sort_order and sort_order.lower() not in ("asc", "desc"):
+        raise ValueError("sort_order must be 'asc' or 'desc'.")
 
 
 class SubmissionService:
@@ -106,6 +142,7 @@ class SubmissionService:
             PaginatedSubmissionResponse: A paginated response containing submissions
             and total count.
         """
+        validate_submission_query(filters, selected_form_fields, sort_by, sort_order)
         # Get user context from token
         user = info.context["user"]
         tenant_key = user.tenant_key

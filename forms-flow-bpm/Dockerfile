@@ -46,5 +46,11 @@ RUN keytool -import -trustcacerts \
     -storepass changeit \
     -noprompt
 WORKDIR /app
+# Run as an unprivileged user (uid 1000, group 0 so OpenShift's arbitrary
+# UIDs can also write to the app directory).
+RUN useradd --uid 1000 --gid 0 --create-home --shell /usr/sbin/nologin formsflow \
+    && chown -R 1000:0 /app \
+    && chmod -R g=u /app
+USER 1000
 VOLUME /tmp
 ENTRYPOINT ["java","-Djava.security.egd=file:/dev/./urandom", "-Dpolyglot.js.nashorn-compat=true", "-Dpolyglot.engine.WarnInterpreterOnly=false", "-jar","/app/forms-flow-bpm.jar"]

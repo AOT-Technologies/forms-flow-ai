@@ -235,8 +235,9 @@ def test_anonymous_draft_requires_draft_token(app, client, session, jwt):
     )
     assert rv.status_code == 200
 
-    # Missing, wrong or another draft's token is rejected, for update and submit.
-    for token in (None, "not-a-token", second.json.get("_id")):
+    # Missing, wrong, non-ASCII or another draft's token is rejected, for update
+    # and submit, with the same 403 (not a 500).
+    for token in (None, "not-a-token", "é", 12345, second.json.get("_id")):
         body = {**update, "draftToken": token} if token else update
         rv = client.put(f"/public/application/{app_id}", headers=headers, json=body)
         assert rv.status_code == 403
@@ -246,6 +247,11 @@ def test_anonymous_draft_requires_draft_token(app, client, session, jwt):
         rv = client.put(
             f"/public/application/{app_id}/submit", headers=headers, json=submit
         )
+        assert rv.status_code == 403
+
+    # A body that is not a JSON object is rejected the same way.
+    for path in (f"/public/application/{app_id}", f"/public/application/{app_id}/submit"):
+        rv = client.put(path, headers=headers, json=["draftToken"])
         assert rv.status_code == 403
 
 

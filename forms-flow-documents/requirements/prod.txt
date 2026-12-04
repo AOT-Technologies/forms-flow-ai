@@ -16,4 +16,4 @@ markupsafe
 PyJWT
 selenium==4.25.0
 nested-lookup
-git+https://github.com/aot-technologies/forms-flow-ai.git@release/7.3.1#subdirectory=forms-flow-api-utils
+git+https://github.com/aot-technologies/forms-flow-ai.git@release/7.3.2#subdirectory=forms-flow-api-utils

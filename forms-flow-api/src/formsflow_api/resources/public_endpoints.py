@@ -40,7 +40,9 @@ def verify_public_draft_access(application_id: int, payload: dict) -> None:
     are sequential, so the id alone must not grant access. Every failure returns
     the same error so that drafts cannot be enumerated.
     """
-    draft_token = payload.pop(DRAFT_TOKEN_KEY, None) if payload else None
+    if not isinstance(payload, dict):
+        raise BusinessException(BusinessErrorCode.PERMISSION_DENIED)
+    draft_token = payload.pop(DRAFT_TOKEN_KEY, None)
     application = Application.find_by_id(
         application_id=application_id, user_id=ANONYMOUS_USER
     )
@@ -55,7 +57,8 @@ def verify_public_draft_access(application_id: int, payload: dict) -> None:
         is_anonymous_draft
         and expected_token
         and isinstance(draft_token, str)
-        and hmac.compare_digest(expected_token, draft_token)
+        # Compare bytes: compare_digest raises TypeError for non-ASCII str.
+        and hmac.compare_digest(expected_token.encode(), draft_token.encode())
     ):
         raise BusinessException(BusinessErrorCode.PERMISSION_DENIED)
 

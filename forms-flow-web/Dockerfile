@@ -1,5 +1,5 @@
 # Base image
-FROM node:24.21.0-alpine as build-stage
+FROM node:26.13.1-alpine as build-stage
 
 # Set working directory
 WORKDIR /forms-flow-web/app
@@ -19,7 +19,7 @@ COPY . /forms-flow-web/app/
 RUN npm run build
 
 # Production stage
-FROM nginx:1.30-alpine as production-stage
+FROM nginx:1.31-alpine as production-stage
 
 # Apply latest Alpine security patches (libxml2, libpng, etc.)
 RUN apk upgrade --no-cache

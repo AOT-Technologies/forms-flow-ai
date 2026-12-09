@@ -57,7 +57,11 @@ Security release candidate. Images are tagged `v7.3.2-rc`.
 
 **forms-flow-web / forms-flow-web-root-config**
 
-* Security: fixed the open npm audit alerts. forms-flow-web: `cross-spawn` 7.1.0, `tar` 8.0.2, `websocket-driver` 0.8.3, `ws` 8.23.1 / 7.5.14, `http-proxy-middleware` 2.0.12, `terser` 5.51.3, `dompurify` 3.5.1, `i18next` 26.7.2 (direct dependency and the copy used by `@aot-technologies/formiojs`). forms-flow-web-root-config: `cross-spawn` 7.1.0, `websocket-driver` 0.8.3, `ws` 8.23.1, `http-proxy-middleware` 2.0.12, `terser` 5.51.3. forms-flow-web/scripts: `fast-xml-parser` override 5.12.1.
+* Security: fixed the open npm audit alerts. forms-flow-web: `cross-spawn` 7.1.2, `tar` 8.0.2, `websocket-driver` 0.8.3, `ws` 8.23.1 / 7.5.14, `http-proxy-middleware` 2.0.12, `terser` 5.51.3, `dompurify` 3.5.1, `i18next` 26.7.2 (direct dependency and the copy used by `@aot-technologies/formiojs`). forms-flow-web-root-config: `cross-spawn` 7.1.2, `websocket-driver` 0.8.3, `ws` 8.23.1, `http-proxy-middleware` 2.0.12, `terser` 5.51.3. forms-flow-web/scripts: `fast-xml-parser` override 5.12.1. Both apps: `css-what` override 8.1.0 (GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff; used by svgo / css-select at build time).
+
+**forms-flow-data-analysis-api / sentiment-analysis job**
+
+* Security: upgraded `filelock` to 4.3.3 (GHSA-jcf5-mpj4-xfg8, GHSA-gvhc-qmqx-22pq, GHSA-69rv-9gxw-r2jh, GHSA-386w-3w6q-9c53).
 
 *Upgrade notes:*
 
@@ -77,6 +81,7 @@ Security release candidate. Images are tagged `v7.3.2-rc`.
 * `forms-flow-bpm` Spring Framework / Spring Security / Spring Cloud advisories are fixed only in Spring Framework 7 / Spring Boot 4; this needs an application upgrade and is tracked separately.
 * Some Debian 13 packages in the documents and data-layer images (libxml2, cups, cyrus-sasl2, acl, attr) have no Debian fix yet; rebuild the images when Debian publishes one.
 * forms-flow-web: `quill` 2.0.3 has a low-severity advisory with no fixed release.
+* forms-flow-web / forms-flow-web-root-config: `glob` 7.2.3 (GHSA-c6wh-w8c3-cv3g) stays. The fix exists only in glob 14.0.6+, and glob 7 is used only by build and test tools (jest, rimraf, workbox-build, test-exclude) that cannot run on glob 14; it is not part of the browser bundle.
 * The six micro-frontends from forms-flow-ai-micro-front-ends stay on `v7.3.1`; only `forms-flow-web` is built as `v7.3.2-rc`.
 
 ## 7.3.1 - 2026-11-20

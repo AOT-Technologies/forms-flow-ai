@@ -15,6 +15,7 @@ from formsflow_api_utils.utils import (
 from formsflow_api.models import FormProcessMapper
 from formsflow_api.services import FormHistoryService
 from tests.utilities.base_test import (
+    factory_auth,
     get_application_create_payload,
     get_draft_create_payload,
     get_form_request_payload,
@@ -107,13 +108,9 @@ def test_form_process_mapper_id_deletion(app, client, session, jwt, create_mappe
     }
     token = get_token(jwt, role=CREATE_DESIGNS)
     headers = {"Authorization": f"Bearer {token}", "content-type": "application/json"}
-    client.post(
-        "/authorizations/form", headers=headers, data=json.dumps(auth_payload)
-    )
-    response = client.post(
-        "/authorizations/designer", headers=headers, data=json.dumps(auth_payload)
-    )
-    assert response.status_code == 200
+    # Form and designer authorizations for the form, as created with the form.
+    factory_auth("1234", {}, "form", auth_payload["roles"])
+    factory_auth("1234", {}, "designer", auth_payload["roles"])
     token = get_token(jwt, role=VIEW_DESIGNS, roles=["/formsflow/formsflow-designer"])
     headers = {"Authorization": f"Bearer {token}", "content-type": "application/json"}
     response = client.get("/form", headers=headers)
@@ -137,13 +134,9 @@ def test_form_process_mapper_test_update(app, client, session, jwt, create_mappe
     }
     token = get_token(jwt, role=CREATE_DESIGNS)
     headers = {"Authorization": f"Bearer {token}", "content-type": "application/json"}
-    client.post(
-        "/authorizations/form", headers=headers, data=json.dumps(auth_payload)
-    )
-    response = client.post(
-        "/authorizations/designer", headers=headers, data=json.dumps(auth_payload)
-    )
-    assert response.status_code == 200
+    # Form and designer authorizations for the form, as created with the form.
+    factory_auth("1234", {}, "form", auth_payload["roles"])
+    factory_auth("1234", {}, "designer", auth_payload["roles"])
     token = get_token(jwt, role=VIEW_DESIGNS, roles=["/formsflow/formsflow-designer"])
     headers = {"Authorization": f"Bearer {token}", "content-type": "application/json"}
     response = client.get("/form", headers=headers)
@@ -163,6 +156,33 @@ def test_form_process_mapper_test_update(app, client, session, jwt, create_mappe
     assert rv.status_code == 200
 
 
+def test_form_process_mapper_update_authorizations_needs_designer_access(
+    app, client, session, jwt, create_mapper
+):
+    """Mapper update cannot change the authorizations of a form the caller cannot design."""
+    factory_auth("1234", {}, "form", [])
+    factory_auth("1234", {}, "designer", ["/formsflow/other-designers"])
+    mapper = FormProcessMapper.query.filter_by(form_id="1234").first()
+    original_name = mapper.form_name
+    token = get_token(jwt, role=CREATE_DESIGNS, username="designer2")
+    headers = {"Authorization": f"Bearer {token}", "content-type": "application/json"}
+    data = {
+        "mapper": {
+            **get_form_request_payload(),
+            "formName": "Changed by another designer",
+            "taskVariables": [],
+        },
+        "authorizations": {
+            auth_type: {"resourceId": "1234", "resourceDetails": {}, "roles": []}
+            for auth_type in ("application", "designer", "form")
+        },
+    }
+    rv = client.put(f"/form/{mapper.id}", headers=headers, json=data)
+    assert rv.status_code == 403
+    session.expire_all()
+    assert FormProcessMapper.query.get(mapper.id).form_name == original_name
+
+
 def test_anonymous_form_process_mapper_test_update(
     app, client, session, jwt, create_mapper
 ):
@@ -174,13 +194,9 @@ def test_anonymous_form_process_mapper_test_update(
     }
     token = get_token(jwt, role=CREATE_DESIGNS)
     headers = {"Authorization": f"Bearer {token}", "content-type": "application/json"}
-    client.post(
-        "/authorizations/form", headers=headers, data=json.dumps(auth_payload)
-    )
-    response = client.post(
-        "/authorizations/designer", headers=headers, data=json.dumps(auth_payload)
-    )
-    assert response.status_code == 200
+    # Form and designer authorizations for the form, as created with the form.
+    factory_auth("1234", {}, "form", auth_payload["roles"])
+    factory_auth("1234", {}, "designer", auth_payload["roles"])
     token = get_token(jwt, role=VIEW_DESIGNS, roles=["/formsflow/formsflow-designer"])
     headers = {"Authorization": f"Bearer {token}", "content-type": "application/json"}
     response = client.get("/form", headers=headers)
@@ -217,13 +233,9 @@ def test_get_application_count_based_on_form_process_mapper_id(
     }
     token = get_token(jwt, role=CREATE_DESIGNS)
     headers = {"Authorization": f"Bearer {token}", "content-type": "application/json"}
-    client.post(
-        "/authorizations/form", headers=headers, data=json.dumps(auth_payload)
-    )
-    response = client.post(
-        "/authorizations/designer", headers=headers, data=json.dumps(auth_payload)
-    )
-    assert response.status_code == 200
+    # Form and designer authorizations for the form, as created with the form.
+    factory_auth("1234", {}, "form", auth_payload["roles"])
+    factory_auth("1234", {}, "designer", auth_payload["roles"])
     token = get_token(jwt, role=VIEW_DESIGNS, roles=["/formsflow/formsflow-designer"])
     headers = {"Authorization": f"Bearer {token}", "content-type": "application/json"}
     response = client.get("/form", headers=headers)
@@ -799,13 +811,8 @@ def test_form_list_submission_count(app, client, session, jwt, create_mapper):
         "roles": [],
     }
     # create authorization for the form.
-    client.post("/authorizations/form", headers=headers, data=json.dumps(auth_payload))
-    client.post(
-        "/authorizations/designer", headers=headers, data=json.dumps(auth_payload)
-    )
-    client.post(
-        "/authorizations/application", headers=headers, data=json.dumps(auth_payload)
-    )
+    for auth_type in ("form", "designer", "application"):
+        factory_auth("1234", {}, auth_type, auth_payload["roles"])
     token = get_token(jwt, role=CREATE_SUBMISSIONS)
     headers = {
         "Authorization": f"Bearer {token}",
@@ -944,6 +951,8 @@ def test_get_form_data_for_application(
         "resourceDetails": {"submitter": True},
         "roles": [],
     }
+    # Changing a form's authorizations needs designer access to that form.
+    factory_auth("1234", {}, "designer", [])
     client.post(
         "/authorizations/application", headers=headers, data=json.dumps(auth_payload)
     )

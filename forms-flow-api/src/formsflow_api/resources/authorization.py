@@ -8,7 +8,10 @@ from formsflow_api_utils.exceptions import BusinessException
 from formsflow_api_utils.utils import (
     ANALYZE_SUBMISSIONS_VIEW_HISTORY,
     CREATE_DESIGNS,
+    CREATE_FILTERS,
     CREATE_SUBMISSIONS,
+    MANAGE_ALL_FILTERS,
+    MANAGE_DASHBOARD_AUTHORIZATIONS,
     REVIEWER_VIEW_HISTORY,
     VIEW_DASHBOARDS,
     VIEW_DESIGNS,
@@ -28,6 +31,36 @@ API = Namespace(
     description="Manages form editing, viewing, submissions, and dashboard authorizations.",
 )
 auth_service = AuthorizationService()
+
+_DESIGN_READ = [CREATE_DESIGNS, VIEW_DESIGNS]
+_DESIGN_WRITE = [CREATE_DESIGNS]
+_FILTER_ROLES = [CREATE_FILTERS, MANAGE_ALL_FILTERS]
+# Roles that may list (read) or create/update (write) all authorizations of a type.
+AUTHORIZATION_TYPE_ROLES = {
+    "DASHBOARD": {
+        "read": [MANAGE_DASHBOARD_AUTHORIZATIONS],
+        "write": [MANAGE_DASHBOARD_AUTHORIZATIONS],
+    },
+    "FORM": {"read": _DESIGN_READ, "write": _DESIGN_WRITE},
+    "DESIGNER": {"read": _DESIGN_READ, "write": _DESIGN_WRITE},
+    "APPLICATION": {"read": _DESIGN_READ, "write": _DESIGN_WRITE},
+    "FILTER": {"read": _FILTER_ROLES, "write": _FILTER_ROLES},
+}
+
+
+def check_authorization_type_access(auth_type: str, access: str) -> None:
+    """Raise unless the user may read or write authorizations of this type."""
+    allowed = AUTHORIZATION_TYPE_ROLES.get(auth_type.upper())
+    if allowed is None:
+        raise BusinessException(BusinessErrorCode.INVALID_INPUT)
+    if not auth.has_any_role(allowed[access]):
+        raise BusinessException(BusinessErrorCode.PERMISSION_DENIED)
+
+
+# Authorization types whose resourceId is a form; changing them needs designer
+# access to that form, not only the role.
+FORM_RESOURCE_AUTH_TYPES = {"FORM", "DESIGNER", "APPLICATION"}
+
 
 resource_details_model = API.model("resource_details", {"name": fields.String()})
 
@@ -55,6 +88,7 @@ class AuthorizationList(Resource):
         responses={
             200: "OK:- Successful request.",
             401: "UNAUTHORIZED:- Authorization header not provided or an invalid token passed.",
+            403: "FORBIDDEN:- Permission denied",
         },
         model=[authorization_model],
     )
@@ -64,6 +98,7 @@ class AuthorizationList(Resource):
 
         Get all authorizations based on authorization type.
         """
+        check_authorization_type_access(auth_type, "read")
         return auth_service.get_authorizations(auth_type.upper()), HTTPStatus.OK
 
     @staticmethod
@@ -74,6 +109,7 @@ class AuthorizationList(Resource):
             200: "OK:- Successful request.",
             400: "BAD_REQUEST:- Invalid request.",
             401: "UNAUTHORIZED:- Authorization header not provided or an invalid token passed.",
+            403: "FORBIDDEN:- Permission denied",
         },
         model=authorization_model,
     )
@@ -104,10 +140,16 @@ class AuthorizationList(Resource):
         }
         ```
         """
+        check_authorization_type_access(auth_type, "write")
+        payload = request.get_json()
+        if not isinstance(payload, dict):
+            raise BusinessException(BusinessErrorCode.INVALID_INPUT)
+        if auth_type.upper() in FORM_RESOURCE_AUTH_TYPES:
+            auth_service.ensure_designer_access(payload.get("resourceId"))
         return (
             auth_service.create_authorization(
                 auth_type.upper(),
-                request.get_json(),
+                payload,
                 bool(auth.has_role([CREATE_DESIGNS])),
             ),
             HTTPStatus.OK,
@@ -243,6 +285,9 @@ class AuthorizationListById(Resource):
     def post(resource_id: str):
         """Create or Update Authoization of Form by id."""
         data = request.get_json()
+        # Every authorization in the body must be for the form in the URL, and
+        # the caller needs designer access to that form.
+        auth_service.validate_resource_authorization_data(data, resource_id)
         AuthorizationService.create_or_update_resource_authorization(
             data, bool(auth.has_role([CREATE_DESIGNS]))
         )

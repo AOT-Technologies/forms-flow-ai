@@ -2,6 +2,88 @@
 
 Mark  items as `Added`, `Changed`, `Fixed`, `Modified`, `Removed`, `Untested Features`, `Upcoming Features`, `Known Issues`
 
+## 7.3.2-rc - Unreleased
+
+Security release candidate. Images are tagged `v7.3.2-rc`.
+
+`Fixed`
+
+**forms-flow-api**
+
+* Security: changing a form's authorizations (`POST /authorizations/<form|designer|application>`, `POST /authorizations/resource/<id>`, and `PUT /form/<mapper_id>` with `authorizations`) needs designer access to that form, not only the `create_designs` role.
+* Security: `GET`/`POST /authorizations/<type>` need a role for that type: `manage_dashboard_authorizations` (dashboard), `create_designs` / `view_designs` (form, designer, application; writes need `create_designs`), `create_filters` / `manage_all_filters` (filter).
+* Security: `POST /application/<id>/history` accepts the workflow engine's service account (which records the acting user) or users with `manage_tasks`. For users, `submittedBy` is always the caller, and the application must exist in the caller's tenant.
+* Security: theme create and update (`POST`/`PUT /themes`) need an admin permission (`admin`, `manage_roles` or `manage_users`), and `themeJson`, `logoData`, `applicationTitle` and `logoName` are validated against CSS/markup injection.
+* Security: `POST /tasks/task-outcome-configuration` needs `manage_tasks`, `create_designs` or `manage_advance_workflows`; `GET /groups` needs `manage_dashboard_authorizations`, `manage_roles`, `manage_users` or `admin`.
+* Security: forms-flow-api refuses to start when `FORMIO_JWT_SECRET` is unset, or when `FORMIO_JWT_SECRET`, `FORM_EMBED_JWT_SECRET` or `BPM_CLIENT_SECRET` is set to a publicly known default value.
+
+**forms-flow-api / forms-flow-api-utils**
+
+* Security: form embed tokens must be signed with a configured `FORM_EMBED_JWT_SECRET` and carry an `exp` claim. The old public default secret is removed; `aud` / `iss` are checked when `FORM_EMBED_JWT_AUDIENCE` / `FORM_EMBED_JWT_ISSUER` are set.
+
+**forms-flow-api / forms-flow-web (anonymous drafts)**
+
+* Security: `PUT /public/application/<id>` and `PUT /public/application/<id>/submit` require the draft's `_id` (returned by `POST /public/draft`) as `draftToken`, and only work on anonymous drafts. Malformed tokens or bodies get the same 403. forms-flow-web sends the token, keeps the draft after autosave and submits to the application id.
+
+**forms-flow-api / forms-flow-documents / forms-flow-data-layer**
+
+* Security: responses carry `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and `Strict-Transport-Security`; JSON responses from forms-flow-api and forms-flow-documents also carry `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`. forms-flow-data-layer no longer sends the uvicorn `Server` header.
+
+**forms-flow-data-layer**
+
+* Security: GraphQL submission filters accept only scalar values and plain field names (no MongoDB operators such as `$ne` / `$where`), string filters are matched literally, and `selectedFormFields`, `sortBy` and `sortOrder` are validated.
+
+**forms-flow-documents**
+
+* Security: the HTML page from `GET /form/<form_id>/submission/<submission_id>/render` carries the calling user's own role-scoped Form.io token (from forms-flow-api `/formio/roles`) instead of the Form.io service (root) token, and the endpoint needs `view_submissions` or `analyze_submissions_view`.
+* forms-flow-documents reads `FORMSFLOW_API_URL` in every configuration and does not start without it.
+* OpenTelemetry packages updated to the matching 1.45.2 / 0.66b2 set (also in forms-flow-data-analysis-api).
+
+**forms-flow-idm (Keycloak realm)**
+
+* Security: the realm import no longer allows wildcard redirect URIs or web origins. `forms-flow-web` uses `${FORMSFLOW_WEB_URL}/*` with PKCE (`S256`) required, `forms-flow-bpm` uses `${FORMSFLOW_BPM_URL}/camunda/*`, `forms-flow-analytics` uses `${FORMSFLOW_ANALYTICS_URL}/*`; web origins are `+`. Direct access (password) grants are disabled. The `forms-flow-bpm` client secret comes from `KEYCLOAK_BPM_CLIENT_SECRET` instead of a fixed value. The reference exports in `realm-exports/` get the same settings.
+
+**forms-flow-web-root-config**
+
+* Security: the Content-Security-Policy adds `object-src 'none'`, `base-uri 'self'` and `frame-ancestors 'self'` and drops `filesystem:`.
+
+**Docker images**
+
+* Security: forms-flow-api, forms-flow-documents, forms-flow-bpm, forms-flow-data-analysis-api and the Keycloak customizations image run as the unprivileged user `1000` (group `0`); forms-flow-web-root-config runs as the `nginx` user (`101`).
+
+**deployment / Docker Compose**
+
+* Security: Compose files no longer fall back to default secrets or passwords (`FORMIO_JWT_SECRET`, `FORM_EMBED_JWT_SECRET`, `KEYCLOAK_BPM_CLIENT_SECRET`, `FORMIO_ROOT_PASSWORD`, `FORMIO_DB_PASSWORD`, `CAMUNDA_JDBC_PASSWORD`, `FORMSFLOW_API_DB_PASSWORD`, `KEYCLOAK_JDBC_PASSWORD`, `KEYCLOAK_ADMIN_PASSWORD`). The `sample.env` files no longer contain values for them, and the forms-flow-data-layer settings reuse these passwords instead of setting `changeme`.
+
+**forms-flow-web / forms-flow-web-root-config**
+
+* Security: fixed the open npm audit alerts. forms-flow-web: `cross-spawn` 7.1.2, `tar` 8.0.2, `websocket-driver` 0.8.3, `ws` 8.23.1 / 7.5.14, `http-proxy-middleware` 2.0.12, `terser` 5.51.3, `dompurify` 3.5.1, `i18next` 26.7.2 (direct dependency and the copy used by `@aot-technologies/formiojs`). forms-flow-web-root-config: `cross-spawn` 7.1.2, `websocket-driver` 0.8.3, `ws` 8.23.1, `http-proxy-middleware` 2.0.12, `terser` 5.51.3. forms-flow-web/scripts: `fast-xml-parser` override 5.12.1. Both apps: `css-what` override 8.1.0 (GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff; used by svgo / css-select at build time).
+
+**forms-flow-data-analysis-api / sentiment-analysis job**
+
+* Security: upgraded `filelock` to 4.3.3 (GHSA-jcf5-mpj4-xfg8, GHSA-gvhc-qmqx-22pq, GHSA-69rv-9gxw-r2jh, GHSA-386w-3w6q-9c53).
+
+*Upgrade notes:*
+
+* Docker Compose: `docker compose up` now fails unless the secrets and passwords listed above are set in `.env` (see the `## Required` entries in each `sample.env`). Existing installations keep their current database passwords; copy them into `.env`.
+* forms-flow-api: set `FORMIO_JWT_SECRET` to the same unique value as forms-flow-forms; rotate it in both services if `--- change me now ---` was in use.
+* forms-flow-bpm client secret: forms-flow-api no longer starts with the public value `e4bdbd25-…`. Regenerate the `forms-flow-bpm` client secret in Keycloak (*Clients → forms-flow-bpm → Credentials*) and set it as `KEYCLOAK_BPM_CLIENT_SECRET` for forms-flow-bpm, forms-flow-api and forms-flow-documents.
+* Form embed: set a unique `FORM_EMBED_JWT_SECRET` and share it with the embedding application. Embed tokens must include `exp`; while the secret is unset, the `/embed` APIs return 401.
+* forms-flow-documents: set `FORMSFLOW_API_URL` to the forms-flow-api base URL. Docker Compose files already pass it.
+* forms-flow-idm: the realm import changes apply only when the realm is first created. For an existing realm, in the Keycloak admin console: replace `*` in the client redirect URIs with your URLs, set web origins to `+`, turn off Direct access grants, set *PKCE Method* to `S256` on `forms-flow-web`, and regenerate the `forms-flow-bpm` client secret if it is still `e4bdbd25-…`. Scripts that log in with the password grant against these clients must switch to the browser flow or a dedicated client.
+* forms-flow-api: integrations that call the endpoints above with a user token need the listed permission; designers need designer access to a form to change its authorizations. Theme records that contain `<`, `>`, `{`, `}`, `;`, `expression(`, `javascript:` or non-http(s)/`data:image` URLs can no longer be saved; existing records are still served.
+* Non-root images: volumes or bind mounts that a container writes to must be writable by uid `1000` / gid `0` (`101` for forms-flow-web-root-config). An existing `keycloak_custom_data` volume created by an older image is owned by root; recreate it or `chown -R 1000:0` its contents.
+* Anonymous drafts: custom clients that call the public draft update/submit APIs must send `draftToken`. Data-layer submission search treats filter text literally; regular-expression searches are no longer supported.
+* forms-flow-web: i18next moves from 21 to 26. Check multilingual forms and language switching, including the form.io character/word counters.
+
+`Known Issues`
+
+* `forms-flow-bpm` Spring Framework / Spring Security / Spring Cloud advisories are fixed only in Spring Framework 7 / Spring Boot 4; this needs an application upgrade and is tracked separately.
+* Some Debian 13 packages in the documents and data-layer images (libxml2, cups, cyrus-sasl2, acl, attr) have no Debian fix yet; rebuild the images when Debian publishes one.
+* forms-flow-web: `quill` 2.0.3 has a low-severity advisory with no fixed release.
+* forms-flow-web / forms-flow-web-root-config: `glob` 7.2.3 (GHSA-c6wh-w8c3-cv3g) stays. The fix exists only in glob 14.0.6+, and glob 7 is used only by build and test tools (jest, rimraf, workbox-build, test-exclude) that cannot run on glob 14; it is not part of the browser bundle.
+* The six micro-frontends from forms-flow-ai-micro-front-ends stay on `v7.3.1`; only `forms-flow-web` is built as `v7.3.2-rc`.
+
 ## 7.3.1 - 2026-11-20
 
 Security release. Images are tagged `v7.3.1`.

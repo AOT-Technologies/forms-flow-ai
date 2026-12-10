@@ -81,6 +81,7 @@ Mark  items as `Added`, `Changed`, `Fixed`, `Modified`, `Removed`, `Untested Fea
 **forms-flow-web / forms-flow-web-root-config**
 
 * Security: fixed the open Dependabot npm alerts. forms-flow-web: `cross-spawn` 7.1.2, `dompurify` 3.5.1, `tar` 8.0.2, `websocket-driver` 0.8.3, `ws` 8.23.1, `http-proxy-middleware` 2.0.12, `terser` 5.51.3, `i18next` 26.7.2 (direct dependency and the copy used by `@aot-technologies/formiojs`). forms-flow-web-root-config: `cross-spawn` 7.1.2, `websocket-driver` 0.8.3, `ws` 7.5.14 / 8.23.1, `http-proxy-middleware` 2.0.12, `terser` 5.51.3.
+* Security: `css-what` override 8.1.0 in forms-flow-web and forms-flow-web-root-config (GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff; used by svgo / css-select at build time).
 * `glob` 7.2.3 stays: GHSA-c6wh-w8c3-cv3g is fixed only in glob 14.0.6, and glob 7 is used only by build and test tools (jest, rimraf, workbox-build) that need its callback API. It is not part of the browser bundle.
 
 **forms-flow-data-analysis-api / sentiment-analysis job**

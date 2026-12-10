@@ -144,7 +144,8 @@
     "i18next": {
       ".": "$i18next",
       "typescript": "4.9.5"
-    }
+    },
+    "css-what": "^8.1.0"
   },
   "browserslist": [
     ">0.2%",

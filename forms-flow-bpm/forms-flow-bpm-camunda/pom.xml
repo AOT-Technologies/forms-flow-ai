@@ -38,7 +38,7 @@
         <version.springFramework>6.2.19</version.springFramework>
         <version.tomcat>10.1.60</version.tomcat>
         <version.netty>4.1.138.Final</version.netty>
-        <version.nettyHttp2>4.2.20.Final</version.nettyHttp2>
+        <version.nettyHttp2>4.2.21.Final</version.nettyHttp2>
         <version.bouncycastle>1.86</version.bouncycastle>
         <version.nimbusJoseJwt>9.37.4</version.nimbusJoseJwt>
         <version.commonsFileUpload>1.6.0</version.commonsFileUpload>
@@ -341,7 +341,7 @@
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
             <!--version>9.4-1205-jdbc41</version -->
-            <version>42.7.14</version>
+            <version>42.7.15</version>
         </dependency>
 
         <dependency>

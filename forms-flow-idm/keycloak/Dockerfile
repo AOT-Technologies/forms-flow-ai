@@ -1,4 +1,4 @@
-FROM maven:3.9.11-eclipse-temurin-17 AS builder
+FROM maven:3.10.0-eclipse-temurin-27 AS builder
 
 WORKDIR /build
 
@@ -10,7 +10,7 @@ COPY tenant-registration/pom.xml tenant-registration/
 COPY tenant-registration/src tenant-registration/src/
 RUN mvn -f tenant-registration/pom.xml clean package -q
 
-FROM alpine:3.24
+FROM alpine:3.25
 
 # Apply latest Alpine security patches
 RUN apk upgrade --no-cache

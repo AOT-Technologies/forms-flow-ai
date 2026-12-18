@@ -6,6 +6,10 @@ Mark  items as `Added`, `Changed`, `Fixed`, `Modified`, `Removed`, `Untested Fea
 
 Security release candidate. Images are tagged `v7.3.2-rc`.
 
+`Changed`
+
+* The micro-frontends from forms-flow-ai-micro-front-ends (nav, service, components, admin, review, submissions) are built as `v7.3.2`; forms-flow-web follows `VERSION` (`v7.3.2-rc`).
+
 `Fixed`
 
 **forms-flow-api**
@@ -82,7 +86,6 @@ Security release candidate. Images are tagged `v7.3.2-rc`.
 * Some Debian 13 packages in the documents and data-layer images (libxml2, cups, cyrus-sasl2, acl, attr) have no Debian fix yet; rebuild the images when Debian publishes one.
 * forms-flow-web: `quill` 2.0.3 has a low-severity advisory with no fixed release.
 * forms-flow-web / forms-flow-web-root-config: `glob` 7.2.3 (GHSA-c6wh-w8c3-cv3g) stays. The fix exists only in glob 14.0.6+, and glob 7 is used only by build and test tools (jest, rimraf, workbox-build, test-exclude) that cannot run on glob 14; it is not part of the browser bundle.
-* The six micro-frontends from forms-flow-ai-micro-front-ends stay on `v7.3.1`; only `forms-flow-web` is built as `v7.3.2-rc`.
 
 ## 7.3.1 - 2026-11-20
 

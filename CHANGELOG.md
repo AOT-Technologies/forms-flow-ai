@@ -58,6 +58,7 @@ Security release candidate. Images are tagged `v7.3.2-rc`.
 **forms-flow-web / forms-flow-web-root-config**
 
 * Security: fixed the open npm audit alerts. forms-flow-web: `cross-spawn` 7.1.2, `tar` 8.0.2, `websocket-driver` 0.8.3, `ws` 8.23.1 / 7.5.14, `http-proxy-middleware` 2.0.12, `terser` 5.51.3, `dompurify` 3.5.1, `i18next` 26.7.2 (direct dependency and the copy used by `@aot-technologies/formiojs`). forms-flow-web-root-config: `cross-spawn` 7.1.2, `websocket-driver` 0.8.3, `ws` 8.23.1, `http-proxy-middleware` 2.0.12, `terser` 5.51.3. forms-flow-web/scripts: `fast-xml-parser` override 5.12.1. Both apps: `css-what` override 8.1.0 (GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff; used by svgo / css-select at build time).
+* Security: `semver` 6.3.2 and 7.8.6 in forms-flow-web and forms-flow-web-root-config (GHSA-rfgr-cjwv-66j6, ReDoS in range parsing; used by Babel, ESLint, Jest and webpack loaders at build and test time).
 
 **forms-flow-data-analysis-api / sentiment-analysis job**
 

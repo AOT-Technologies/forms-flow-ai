@@ -197,6 +197,10 @@ class TestConfig(_Config):  # pylint: disable=too-few-public-methods
         "TEST_FORM_EMBED_JWT_SECRET", "formsflow-unit-test-embed-secret"
     )
     FORM_EMBED_JWT_SECRET = TEST_FORM_EMBED_JWT_SECRET
+    # _Config has no default (the public one was removed); tests sign Form.io tokens with it.
+    FORMIO_JWT_SECRET = os.getenv(
+        "FORMIO_JWT_SECRET", "formsflow-unit-test-formio-secret"
+    )
 
     JWT_OIDC_TEST_KEYS = {
         "keys": [

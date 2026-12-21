@@ -2,13 +2,13 @@
 
 Mark  items as `Added`, `Changed`, `Fixed`, `Modified`, `Removed`, `Untested Features`, `Upcoming Features`, `Known Issues`
 
-## 7.3.2-rc - Unreleased
+## 7.3.2 - 2026-12-21
 
-Security release candidate. Images are tagged `v7.3.2-rc`.
+Security release. Images are tagged `v7.3.2`.
 
 `Changed`
 
-* The micro-frontends from forms-flow-ai-micro-front-ends (nav, service, components, admin, review, submissions) are built as `v7.3.2`; forms-flow-web follows `VERSION` (`v7.3.2-rc`).
+* The micro-frontends from forms-flow-ai-micro-front-ends (nav, service, components, admin, review, submissions) are built as `v7.3.2`; forms-flow-web follows `VERSION` (`v7.3.2`).
 
 `Fixed`
 

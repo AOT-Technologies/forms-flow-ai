@@ -6,6 +6,9 @@ on:
     branches:
       - develop
 
+# Only calls the Google Chat webhook; the GITHUB_TOKEN needs no access.
+permissions: {}
+
 jobs:
   notify:
     runs-on: ubuntu-latest
@@ -16,17 +19,17 @@ jobs:
         id: pr_status
         run: |
           if [[ "${{ github.event.action }}" == "opened" ]]; then
-            echo "status=🟢 Open" >> $GITHUB_ENV
+            echo "status=🟢 Open" >> "$GITHUB_ENV"
           elif [[ "${{ github.event.action }}" == "closed" && "${{ github.event.pull_request.merged }}" == "true" ]]; then
-            echo "status=🟣 Merged" >> $GITHUB_ENV
+            echo "status=🟣 Merged" >> "$GITHUB_ENV"
           elif [[ "${{ github.event.action }}" == "closed" ]]; then
-            echo "status=🔴 Closed" >> $GITHUB_ENV
+            echo "status=🔴 Closed" >> "$GITHUB_ENV"
           else
-            echo "status=🟢 Open" >> $GITHUB_ENV
+            echo "status=🟢 Open" >> "$GITHUB_ENV"
           fi
 
       - name: Send notification to Google Chat
-        uses: fjogeleit/http-request-action@v1.16.0
+        uses: fjogeleit/http-request-action@dea46570591713c7de04a5b556bf2ff7bdf0aa9c # v1.16.0
         with:
           url: ${{ secrets.PR_NOTIFICATION }}
           method: POST

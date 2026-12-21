@@ -10,7 +10,7 @@ on:
   issue_comment:
 
 permissions:
-  contents: write
+  contents: read # pr-agent reads the diff through the API; it does not push
   issues: write
   pull-requests: write
 
@@ -24,7 +24,7 @@ jobs:
     steps:
       - name: PR Agent action step
         id: pragent
-        uses: qodo-ai/pr-agent@main
+        uses: qodo-ai/pr-agent@e34269a5faca6de7c5ef29b0a8eee417ee3019d0 # v0.51.0
         env:
           OPENAI_KEY: ${{ secrets.OPENAI_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

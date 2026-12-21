@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Extract and update PR with Dependency PR status
-        uses: shuhaibzahir/check-dependency-pr@v3
+        uses: shuhaibzahir/check-dependency-pr@01ad9012c936a2fc0db6db6a3341050342e77b9b # v3
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           # user-token: ${{ secrets.USER_GITHUB_TOKEN }}  // if we need to check a private repo pr pass a user's token

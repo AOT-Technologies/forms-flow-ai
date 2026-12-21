@@ -1,0 +1,348 @@
+# =============================================================================
+# Dependabot Triage
+# -----------------------------------------------------------------------------
+# Runs on every Dependabot pull request and makes the review tier obvious at a
+# glance. .github/dependabot.yml produces ONE weekly patch pull request and ONE
+# monthly minor/major pull request for the whole repository, plus security
+# fixes.
+#
+#   Pull request            Title badge          Label
+#   ----------------------  -------------------  -----------------------------------
+#   weekly patch PR         [✅ PATCH-ONLY]      deps: patch ✅ one-pass review
+#   monthly PR (minor)      [🟡 MINOR]           deps: minor 🟡
+#   monthly PR (major)      [🔴 MAJOR]           deps: major 🔴 breaking-risk
+#   security fixes          [🔒 SECURITY]        deps: security 🔒
+#
+#   The monthly pull request is badged by the highest bump inside it. A known
+#   bump type always wins over the group name: a pull request that Dependabot
+#   reports as minor or major is never badged PATCH-ONLY.
+#
+# What it does (idempotent, safe to re-run on every rebase/recreate):
+#   1. Reads Dependabot metadata (update type, group, directories, deps).
+#      dependabot/fetch-metadata fails on batches of 60+ updates; the step is
+#      allowed to fail and the group is then taken from the branch name
+#      (the monthly pull request without metadata counts as MAJOR). The run
+#      shows a warning and the sticky comment says so.
+#   2. Creates the tier labels if they are missing, then applies the right one.
+#   3. Prepends the tier badge to the PR title (once).
+#   4. Posts/refreshes ONE sticky comment with a badge + the review checklist
+#      for that tier (never touches the PR body, which PR-Agent rewrites).
+#   5. Optional: enables auto-merge for the patch group when the repository
+#      variable DEPENDABOT_AUTOMERGE_PATCH is "true" (off by default).
+#
+# Notes
+#   - Only GITHUB_TOKEN is used. Dependabot-triggered runs cannot read normal
+#     Actions secrets, so do not add any here.
+#   - No checkout of PR code happens in this workflow, so `pull_request` is
+#     safe. Permissions are declared per job with only the scopes that job
+#     needs (SonarCloud S8233); auto-merge runs in its own job so
+#     `contents: write` is granted only on that path.
+#   - `workflow_dispatch` lets you bootstrap the labels before the first
+#     Dependabot run (Actions → Dependabot Triage → Run workflow).
+# =============================================================================
+name: Dependabot Triage
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+  workflow_dispatch:
+
+concurrency:
+  group: dependabot-triage-${{ github.event.pull_request.number || 'bootstrap' }}
+  cancel-in-progress: true
+
+env:
+  # Keep in sync with the group names in .github/dependabot.yml
+  # (the two multi-ecosystem groups and the security group; matched by suffix)
+  PATCH_GROUP: patch-only-safe
+  SECURITY_GROUP: security-fixes
+  BATCH_GROUP: minor-and-major
+  # Tier labels (created automatically if missing)
+  LABEL_PATCH: "deps: patch ✅ one-pass review"
+  LABEL_MINOR: "deps: minor 🟡"
+  LABEL_MAJOR: "deps: major 🔴 breaking-risk"
+  LABEL_SECURITY: "deps: security 🔒"
+  # Title badges
+  BADGE_PATCH: "[✅ PATCH-ONLY]"
+  BADGE_MINOR: "[🟡 MINOR]"
+  BADGE_MAJOR: "[🔴 MAJOR]"
+  BADGE_SECURITY: "[🔒 SECURITY]"
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # One-time (or any-time) label bootstrap. Idempotent.
+  # ---------------------------------------------------------------------------
+  bootstrap-labels:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write # repository labels are managed through the issues API
+    steps:
+      - name: Ensure tier labels exist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          existing=$(gh label list --limit 200 --json name --jq '.[].name')
+          ensure() { # name color description
+            local name="$1" color="$2" description="$3"
+            if grep -Fxq "$name" <<<"$existing"; then
+              gh label edit "$name" --color "$color" --description "$description" >/dev/null
+              echo "updated: $name"
+            else
+              gh label create "$name" --color "$color" --description "$description" >/dev/null
+              echo "created: $name"
+            fi
+          }
+          ensure "$LABEL_PATCH"    "0E8A16" "Grouped patch-only Dependabot PR. One review pass, then merge."
+          ensure "$LABEL_MINOR"    "FBCA04" "Minor version bump. Check changelog and run the touched package's tests."
+          ensure "$LABEL_MAJOR"    "B60205" "Major version bump. Breaking changes possible. Needs a deliberate review."
+          ensure "$LABEL_SECURITY" "5319E7" "Dependabot security fix. Prioritise."
+          # Labels named in .github/dependabot.yml (Dependabot ignores unknown labels).
+          ensure "dependencies"    "0366D6" "Pull requests that update a dependency file"
+          ensure "javascript"      "168700" "Pull requests that update javascript code"
+          ensure "python"          "2B67C6" "Pull requests that update python code"
+          ensure "java"            "FFA221" "Pull requests that update java code"
+          ensure "docker"          "21CEFF" "Pull requests that update docker code"
+          ensure "github_actions"  "000000" "Pull requests that update GitHub Actions code"
+
+  # ---------------------------------------------------------------------------
+  # Per-PR triage
+  # ---------------------------------------------------------------------------
+  triage:
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      issues: write # create tier labels; PR labels and comments go through the issues API
+      pull-requests: write # read metadata, edit title and labels, post the sticky comment
+    outputs:
+      tier: ${{ steps.tier.outputs.tier }}
+      # fetch-metadata is the step that checks the pull request's first commit is
+      # a verified Dependabot commit. Auto-merge needs it to have succeeded.
+      meta: ${{ steps.meta.outcome }}
+    steps:
+      - name: Fetch Dependabot metadata
+        id: meta
+        # Very large batch PRs (60+ updates) carry no parseable metadata and
+        # this step fails; the tier step then falls back to the branch name.
+        continue-on-error: true
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        with:
+          github-token: ${{ github.token }}
+
+      - name: Decide review tier
+        id: tier
+        env:
+          UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
+          GROUP: ${{ steps.meta.outputs.dependency-group }}
+          META_OUTCOME: ${{ steps.meta.outcome }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -euo pipefail
+          note=""
+          if [[ "$META_OUTCOME" != "success" || -z "$GROUP$UPDATE_TYPE" ]]; then
+            # The group is the last part of the branch name minus the "-<hash>":
+            #   dependabot/patch_only_safe-<hash>                    weekly pull request
+            #   dependabot/minor_and_major-<hash>                    monthly pull request
+            #   dependabot/<ecosystem>/<dir>/security-fixes-<hash>   security fixes
+            leaf="${HEAD_REF##*/}"
+            GROUP="${leaf%-*}"
+            UPDATE_TYPE=""
+            note="Dependabot metadata was not available (fetch-metadata fails on batches of 60+ updates), so the tier comes from the group name in the branch."
+            echo "::warning title=Dependabot metadata unavailable::$note group=$GROUP"
+          fi
+          # In the branch name of the weekly and monthly pull requests Dependabot
+          # writes the group with underscores (patch_only_safe).
+          GROUP="${GROUP//_/-}"
+          echo "update-type=$UPDATE_TYPE  group=$GROUP"
+          # Order matters. A bump type that Dependabot reports wins over the group
+          # name, so a minor or major update is never badged PATCH-ONLY, whatever
+          # pull request it arrives in. Group names are matched by suffix.
+          if [[ "$GROUP" == *"$SECURITY_GROUP" ]]; then
+            tier=security; label="$LABEL_SECURITY"; badge="$BADGE_SECURITY"
+          elif [[ "$UPDATE_TYPE" == "version-update:semver-major" ]]; then
+            tier=major; label="$LABEL_MAJOR"; badge="$BADGE_MAJOR"
+          elif [[ "$UPDATE_TYPE" == "version-update:semver-minor" ]]; then
+            tier=minor; label="$LABEL_MINOR"; badge="$BADGE_MINOR"
+          elif [[ "$GROUP" == *"$PATCH_GROUP" || "$UPDATE_TYPE" == "version-update:semver-patch" ]]; then
+            tier=patch; label="$LABEL_PATCH"; badge="$BADGE_PATCH"
+          elif [[ "$GROUP" == *"$BATCH_GROUP" ]]; then
+            # The monthly pull request without usable metadata may contain majors:
+            # assume the worst.
+            tier=major; label="$LABEL_MAJOR"; badge="$BADGE_MAJOR"
+          else
+            # Unknown bump type (e.g. git SHA pins). Treat as minor: review, don't auto-merge.
+            tier=minor; label="$LABEL_MINOR"; badge="$BADGE_MINOR"
+          fi
+          {
+            echo "tier=$tier"
+            echo "label=$label"
+            echo "badge=$badge"
+            echo "group=$GROUP"
+            echo "note=$note"
+          } >> "$GITHUB_OUTPUT"
+          echo "tier=$tier"
+
+      - name: Ensure tier labels exist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          existing=$(gh label list --limit 200 --json name --jq '.[].name')
+          ensure() { # name color description
+            local name="$1" color="$2" description="$3"
+            if ! grep -Fxq "$name" <<<"$existing"; then
+              gh label create "$name" --color "$color" --description "$description" >/dev/null && echo "created: $name"
+            fi
+          }
+          ensure "$LABEL_PATCH"    "0E8A16" "Grouped patch-only Dependabot PR. One review pass, then merge."
+          ensure "$LABEL_MINOR"    "FBCA04" "Minor version bump. Check changelog and run the touched package's tests."
+          ensure "$LABEL_MAJOR"    "B60205" "Major version bump. Breaking changes possible. Needs a deliberate review."
+          ensure "$LABEL_SECURITY" "5319E7" "Dependabot security fix. Prioritise."
+
+      - name: Apply tier label (and drop stale tier labels)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          LABEL: ${{ steps.tier.outputs.label }}
+        run: |
+          set -euo pipefail
+          args=(--add-label "$LABEL")
+          for l in "$LABEL_PATCH" "$LABEL_MINOR" "$LABEL_MAJOR" "$LABEL_SECURITY"; do
+            if [[ "$l" != "$LABEL" ]]; then
+              args+=(--remove-label "$l")
+            fi
+          done
+          gh pr edit "$PR" "${args[@]}"
+
+      - name: Prepend tier badge to title (once)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          TITLE: ${{ github.event.pull_request.title }}
+          BADGE: ${{ steps.tier.outputs.badge }}
+        run: |
+          set -euo pipefail
+          # Strip any previous tier badge (tier can change after a rebase), then add the current one.
+          clean="$TITLE"
+          for b in "$BADGE_PATCH" "$BADGE_MINOR" "$BADGE_MAJOR" "$BADGE_SECURITY"; do
+            clean="${clean#"$b" }"
+          done
+          new="$BADGE $clean"
+          if [[ "$new" != "$TITLE" ]]; then
+            gh pr edit "$PR" --title "$new"
+            echo "title → $new"
+          else
+            echo "title already badged"
+          fi
+
+      - name: Post or refresh sticky review comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          TIER: ${{ steps.tier.outputs.tier }}
+          NOTE: ${{ steps.tier.outputs.note }}
+          UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
+          # The group the tier step settled on (from metadata, or from the branch name).
+          GROUP: ${{ steps.tier.outputs.group }}
+          DIRECTORY: ${{ steps.meta.outputs.directory }}
+          DEPS: ${{ steps.meta.outputs.dependency-names }}
+          ECOSYSTEM: ${{ steps.meta.outputs.package-ecosystem }}
+        run: |
+          set -euo pipefail
+          marker="<!-- dependabot-triage -->"
+          case "$TIER" in
+            patch)
+              badge="![patch-only](https://img.shields.io/badge/dependabot-patch--only%20%E2%9C%85-0E8A16)"
+              checklist=$'- [ ] Service CI green for every folder the pull request touches (`CI - Web`, `CI - API`, `CI - Documents API`, `CI - Data Layer`, `CI - BPM`) and `Dependency Vulnerability Scan` (`scan-pr / osv-scan`)\n- [ ] forms-flow-web-root-config, forms-flow-data-analysis-api, jobs/sentiment-analysis and forms-flow-idm (Keycloak image, extensions, migration) have no PR CI: build the image or run the scripts locally when the PR touches them\n- [ ] Only manifests and lockfiles changed (`package.json` + `package-lock.json`, `requirements.txt`, `pom.xml`, `Dockerfile`, compose files, workflow pins), no source files\n- [ ] Lockfile diff read for build tools: a patch-only PR can still bring in a major version of a build tool through the lockfile\n- [ ] No new peer-dependency / resolver warnings in the CI install log\n- [ ] Merge' ;;
+            minor)
+              badge="![minor](https://img.shields.io/badge/dependabot-minor%20%F0%9F%9F%A1-FBCA04)"
+              checklist=$'- [ ] Release notes read for every dependency in the batch (new behaviour / deprecations)\n- [ ] Lockfile is in the PR (`package-lock.json`; pinned `requirements.txt` for pip; `pom.xml` versions for maven); service CI and `Dependency Vulnerability Scan` green\n- [ ] Local smoke-test of the service if it is UI-facing (forms-flow-web: `npm start`)\n- [ ] Does NOT silently align version drift between services (python 3.11 in forms-flow-data-analysis-api, eslint / prettier in root-config)\n- [ ] Not ready for one entry? `@dependabot ignore <dependency> minor version` on it; the batch is recreated without it' ;;
+            major)
+              badge="![major](https://img.shields.io/badge/dependabot-major%20%F0%9F%94%B4-B60205)"
+              checklist=$'- [ ] Migration guide read for every dependency in the batch; breaking changes listed in this PR\n- [ ] Cross-service impact checked (forms-flow-api-utils is shared by api, documents and data-analysis-api; forms-flow-web shares React / single-spa with the micro-front-ends through the root-config import map)\n- [ ] Lockfile is in the PR (`package-lock.json`; pinned `requirements.txt` for pip; `pom.xml` versions for maven); service CI and `Dependency Vulnerability Scan` green + manual regression of the service\n- [ ] Not ready for one entry? `@dependabot ignore <dependency> major version` on it; the batch is recreated without it' ;;
+            security)
+              badge="![security](https://img.shields.io/badge/dependabot-security%20%F0%9F%94%92-5319E7)"
+              checklist=$'- [ ] Confirm the advisory applies to our usage (nested dependency: does the package ship in the runtime image at all?)\n- [ ] Service CI green for every folder the pull request touches (`CI - Web`, `CI - API`, `CI - Documents API`, `CI - Data Layer`, `CI - BPM`) and `Dependency Vulnerability Scan` (`scan-pr / osv-scan`)\n- [ ] forms-flow-web-root-config, forms-flow-data-analysis-api, jobs/sentiment-analysis and forms-flow-idm (Keycloak image, extensions, migration) have no PR CI: build the image or run the scripts locally when the PR touches them\n- [ ] Merge promptly, before the patch and batch PRs; then `@dependabot recreate` on any grouped PR that now conflicts' ;;
+            *)
+              echo "::error::unexpected tier '$TIER' (expected patch, minor, major or security)" >&2
+              exit 1 ;;
+          esac
+          note_line=""
+          if [[ -n "$NOTE" ]]; then
+            note_line="> ⚠️ $NOTE"
+          fi
+          body=$(cat <<MD
+          $marker
+          $badge
+
+          **Dependabot triage: \`$TIER\`**
+
+          $note_line
+
+          | Field | Value |
+          |---|---|
+          | Highest bump | \`${UPDATE_TYPE:-n/a}\` |
+          | Group | \`${GROUP:-none (single dependency)}\` |
+          | Ecosystem | \`${ECOSYSTEM:-n/a}\` |
+          | Directories | \`${DIRECTORY:-n/a}\` |
+          | Dependencies | ${DEPS:-n/a} |
+
+          **Review checklist**
+          $checklist
+
+          <sub>Managed by \`.github/workflows/dependabot-triage.yml\`. Commands: \`@dependabot rebase\` · \`@dependabot recreate\` · \`@dependabot ignore <dependency> minor version\` · \`@dependabot ignore <dependency> major version\` · \`@dependabot show <dependency> ignore conditions\`.</sub>
+          MD
+          )
+          # Find the existing sticky comment by its hidden marker (first match wins).
+          # The marker reaches the jq filter through the environment, not by
+          # string-building the filter; gh fails the step if the API call fails.
+          matches=$(MARKER="$marker" gh api "repos/$GH_REPO/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.body | startswith($ENV.MARKER)) | .id')
+          existing_id="${matches%%$'\n'*}"
+          if [[ -n "$existing_id" ]]; then
+            gh api -X PATCH "repos/$GH_REPO/issues/comments/$existing_id" -f body="$body" >/dev/null
+            echo "sticky comment updated ($existing_id)"
+          else
+            gh api "repos/$GH_REPO/issues/$PR/comments" -f body="$body" >/dev/null
+            echo "sticky comment created"
+          fi
+
+  # ---------------------------------------------------------------------------
+  # Opt-in auto-merge for the patch group. Separate job so `contents: write`
+  # is granted only when this path runs (SonarCloud S8233).
+  # Requires: repo setting "Allow auto-merge" ON and branch protection with
+  # required checks on develop. Nothing merges until the variable is set.
+  # DO NOT set the variable while develop has no branch protection: with nothing
+  # required, `gh pr merge --auto` merges at once instead of waiting for checks.
+  # Never when the tier came from the branch-name fallback (`meta` must be
+  # `success`): the fallback is for labelling a batch, not proof that the pull
+  # request holds only Dependabot's verified commit.
+  # ---------------------------------------------------------------------------
+  automerge-patch:
+    needs: triage
+    if: >-
+      needs.triage.result == 'success' && needs.triage.outputs.meta == 'success' &&
+      needs.triage.outputs.tier == 'patch' && vars.DEPENDABOT_AUTOMERGE_PATCH == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # enabling auto-merge needs write access to the repository
+      pull-requests: write
+    steps:
+      - name: Enable auto-merge for the patch group (opt-in)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          gh pr merge "$PR" --auto --merge
+          echo "auto-merge enabled; PR merges when required checks pass"

@@ -8,5 +8,6 @@ import java.util.Map;
 @Data
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class CompleteTaskDto {
+    /** The variables. */
     private Map<String, VariableValueDto> variables;
 }

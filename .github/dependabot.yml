@@ -1,118 +1,395 @@
 # =============================================================================
 # Dependabot configuration - forms-flow-ai (open source)
 # -----------------------------------------------------------------------------
-# Security-first policy. Three kinds of PR per service block:
+# What you see on the pull request page (see .github/DEPENDABOT.md):
 #
-#   security-fixes   ONE grouped PR per service as soon as an alert is raised.
-#                    Always targets the default branch (develop).
-#   patch-only-safe  ONE grouped PR per service with patch bumps only.
-#                    One review pass, merge.
-#   minor-and-major  ONE batch PR per service with every minor AND major bump.
-#                    Reviewed entry by entry. Not ready for one entry?
-#                    Comment `@dependabot ignore <dependency name> major version`
-#                    on it and the batch is recreated without it.
-#   github-actions   ONE PR for every action bump (github-actions-all).
+#   ONE patch PR       every Monday 09:00 IST, with every patch update of the
+#                      whole repository: npm, Python (pip), Java (maven),
+#                      Dockerfiles, compose files and GitHub Actions together.
+#                      Title: Bump the "patch-only-safe" group with N updates
+#                      across multiple ecosystems -> badge [✅ PATCH-ONLY].
+#   ONE minor/major PR on the 1st of each month 09:00 IST, with every minor and
+#                      major update of the whole repository. Title: Bump the
+#                      "minor-and-major" group ... -> badge [🟡 MINOR] or
+#                      [🔴 MAJOR] by its highest bump.
+#   Security fixes     any time, as soon as an alert has a fix -> badge
+#                      [🔒 SECURITY]. Grouped per ecosystem where Dependabot
+#                      allows it (see "Security" below).
+#   Nothing else.      No per-service PRs and no single-dependency version PRs.
 #
-# So each service has at most three open Dependabot PRs. The language
-# ecosystems (npm, pip, maven) run DAILY at 09:00 IST; docker and GitHub
-# Actions run weekly on Monday 09:00 IST.
+# Same layout as forms-flow-ai-ee. Differences: Python is `pip` here (pinned
+# requirements.txt, no uv.lock), so there is no re-lock workflow; the service
+# folders and the third-party compose images are this repository's own.
+#
+# How it is built.
+#
+#   `multi-ecosystem-groups` (top of the file) defines the two pull requests and
+#   their schedules. Every `updates` entry below names the group it feeds with
+#   `multi-ecosystem-group`, and Dependabot puts the updates of all entries of a
+#   group into one pull request.
+#
+#   An entry cannot say "patch only" by itself, so every ecosystem has TWO
+#   entries over the same directories:
+#     - one in `patch-only-safe` that ignores `version-update:semver-minor`
+#       and `version-update:semver-major`;
+#     - one in `minor-and-major` that ignores `version-update:semver-patch`.
+#   The group takes everything its entries let through, including updates that
+#   are not plain patch/minor/major (a fourth version digit, a pre-release
+#   becoming the release, a changed version range): those land in the weekly PR.
+#
+#   Rules for an entry that has `multi-ecosystem-group` (breaking one makes the
+#   whole file invalid, and then NO version update runs):
+#     - `patterns` is required (`["*"]` = everything);
+#     - no `schedule`, `target-branch`, `pull-request-branch-name`,
+#       `commit-message` or `milestone` on the entry: they belong to the group;
+#     - `labels` on the entry are added to the labels of the group.
+#
+# Security. Security updates are not part of a multi-ecosystem group. The
+#   first block of entries ("SECURITY") exists only for them: plain entries
+#   with `open-pull-requests-limit: 0` (no version updates) and the
+#   `security-fixes` group, one entry per ecosystem over all its directories,
+#   so the fixes of an ecosystem arrive as ONE pull request. If Dependabot
+#   takes a fix through one of the multi-ecosystem entries instead, it opens a
+#   pull request of its own for that fix; it is still badged and still first
+#   in line. `update-types` ignores never hold back a security fix.
 #
 # Repo facts this file encodes:
-#   - Polyglot monorepo of independently built services. PRs are split BY
-#     SERVICE on purpose: one update block per service and ecosystem, so every
-#     PR lands on exactly one service's path-filtered CI.
-#       npm     forms-flow-web (+ scripts), forms-flow-web-root-config
-#       pip     forms-flow-api, -api-utils, -documents, -data-layer,
-#               -data-analysis-api (+ model_training), jobs/sentiment-analysis,
-#               forms-flow-idm/migration  (pinned requirements.txt)
-#       maven   forms-flow-bpm (parent pom -> utils + camunda modules),
-#               forms-flow-idm/keycloak/* (stand-alone extension poms)
-#       docker  one block per service Dockerfile
-#   - Group names are the SAME in every block (security-fixes / patch-only-safe
-#     / minor-and-major, docker-* for docker, github-actions-all). The
-#     directory in the PR title tells the services apart.
 #   - Python services use pinned requirements.txt files, so the ecosystem is
 #     `pip`. The requirements/*.txt files are unpinned input lists and are not
-#     bumped.
-#   - NOT covered, by design: the docker-compose files in deployment/, which pin
-#     infra images and our own release-tagged images that the release process
-#     owns.
-#   - Frozen majors: the React 17 / CRA + CRACO / single-spa / formio stack in
-#     forms-flow-web, the bundler and lint tooling in forms-flow-web-root-config,
-#     and the web/ORM/ML frameworks in the Python and Java services. Lift an
-#     ignore when an upgrade is planned.
+#     bumped. forms-flow-api-utils is installed by the services from git; its
+#     own pins are bumped here like any other folder.
+#   - forms-flow-data-analysis-api runs on python 3.11 while the other services
+#     are on 3.13. That drift is deliberate; do not "align" it in a Dependabot
+#     PR.
+#   - Policy-frozen dependencies (the app architecture of forms-flow-web;
+#     the Python and Java lists are the conservative default) are ignored by
+#     name in the MONTHLY entries only: the weekly entries already ignore every
+#     minor and major. That is why npm, pip and maven have more than one monthly
+#     entry: the lists differ per service. Lift one when an upgrade is planned;
+#     do not add new ones.
+#   - Compose files: only the third-party images in `allow` are updated. Our
+#     own `formsflow/*` images (forms-flow-forms, redash) belong to the release
+#     process. A new third-party image must be added to BOTH compose entries.
+#   - NOT covered, because Dependabot cannot read them: versions that are not
+#     on a `FROM` line (build ARGs, files downloaded by URL). See DEPENDABOT.md
+#     "Not covered".
+#   - Cooldown: a release is proposed only after it has been public for 7
+#     (patch) / 14 (minor) / 30 (major) days; 7 days flat for Docker, compose
+#     and GitHub Actions. Security updates are exempt.
 #   - Default branch is `develop`; no target-branch is set on purpose. Security
-#     updates only ever target the default branch, and a non-default
-#     target-branch detaches the groups and labels from them. Dependabot reads
-#     this file from the default branch only; copies on release branches are
-#     kept for reference.
+#     updates only ever target the default branch. Dependabot reads this file
+#     from the default branch only; copies on release branches are kept for
+#     reference.
 #
-# Manual refresh: Insights -> Dependency graph -> Dependabot -> "Check for updates".
-# Validation:     Insights -> Dependency graph -> Dependabot (shows config errors).
+# After changing this file: Insights -> Dependency graph -> Dependabot shows
+# config errors. Dependabot also runs the changed entries once right away.
 # =============================================================================
 version: 2
 
+multi-ecosystem-groups:
+  # ONE pull request every Monday 09:00 IST: every patch update in the repository.
+  patch-only-safe:
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Kolkata"
+    labels:
+      - "dependencies"
+
+  # ONE pull request on the 1st of each month 09:00 IST: every minor and major
+  # update in the repository. (`monthly` runs on the first day of the month.)
+  minor-and-major:
+    schedule:
+      interval: "monthly"
+      time: "09:00"
+      timezone: "Asia/Kolkata"
+    labels:
+      - "dependencies"
+
 updates:
   # ===========================================================================
-  # npm - forms-flow-web (React single-spa MFE) + its CD helper package.
-  # Daily 09:00 IST. Both directories in one block so the groups span them.
+  # SECURITY - plain entries, used for security updates only
+  # (`open-pull-requests-limit: 0` switches version updates off; the `schedule`
+  # is required by the file format and plays no part). One entry per ecosystem
+  # over all its directories, so the fixes of an ecosystem arrive as ONE
+  # `security-fixes` pull request, as soon as an alert has a fix.
+  # Docker and compose have no security updates in Dependabot.
   # ===========================================================================
+  # npm: forms-flow-web (+ its CD helper package) and the root-config shell.
   - package-ecosystem: "npm"
     directories:
       - "/forms-flow-web"
       - "/forms-flow-web/scripts"
+      - "/forms-flow-web-root-config"
     schedule:
-      interval: "daily"
+      interval: "weekly"
+      day: "monday"
       time: "09:00"
       timezone: "Asia/Kolkata"
-
-    # At most three PRs per block (security, patch, batch). The limit stays at
-    # 10 so a recreate is never held back by stale PRs.
-    open-pull-requests-limit: 10
-
-    # Bump the range in package.json AND the lockfile (app behaviour).
+    open-pull-requests-limit: 0
     versioning-strategy: "increase"
-
-    # Supply-chain cooldown: never take a release the day it is published.
-    cooldown:
-      default-days: 7
-      semver-patch-days: 7
-      semver-minor-days: 14
-      semver-major-days: 30
-
-    # Labels must already exist in the repo (unknown labels are ignored).
     labels:
       - "dependencies"
       - "javascript"
-
-    pull-request-branch-name:
-      separator: "/"
-
     groups:
-      # ONE PR for security fixes, raised as soon as an alert exists.
       security-fixes:
         applies-to: "security-updates"
         patterns:
           - "*"
 
-      # ONE PR for every patch-level bump in this service.
-      patch-only-safe:
-        applies-to: "version-updates"
+  # pip: the Python services, the shared api-utils library, the ML job and the
+  # Keycloak migration scripts (pinned requirements.txt).
+  - package-ecosystem: "pip"
+    directories:
+      - "/forms-flow-api"
+      - "/forms-flow-api-utils"
+      - "/forms-flow-documents"
+      - "/forms-flow-data-layer"
+      - "/forms-flow-data-analysis-api"
+      - "/forms-flow-data-analysis-api/model_training"
+      - "/jobs/sentiment-analysis"
+      - "/forms-flow-idm/migration"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Kolkata"
+    open-pull-requests-limit: 0
+    labels:
+      - "dependencies"
+      - "python"
+    groups:
+      security-fixes:
+        applies-to: "security-updates"
         patterns:
           - "*"
-        update-types:
-          - "patch"
 
-      # ONE batch PR for everything else (minor + major).
-      minor-and-major:
-        applies-to: "version-updates"
+  # maven: forms-flow-bpm (parent pom + modules) and the two Keycloak extensions.
+  - package-ecosystem: "maven"
+    directories:
+      - "/forms-flow-bpm"
+      - "/forms-flow-idm/keycloak/idp-selector"
+      - "/forms-flow-idm/keycloak/tenant-registration"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Kolkata"
+    open-pull-requests-limit: 0
+    labels:
+      - "dependencies"
+      - "java"
+    groups:
+      security-fixes:
+        applies-to: "security-updates"
         patterns:
           - "*"
-        update-types:
-          - "minor"
-          - "major"
 
+  # GitHub Actions: the pins in .github/workflows.
+  - package-ecosystem: "github-actions"
+    directories:
+      - "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Kolkata"
+    open-pull-requests-limit: 0
+    labels:
+      - "dependencies"
+      - "github_actions"
+    groups:
+      security-fixes:
+        applies-to: "security-updates"
+        patterns:
+          - "*"
+
+  # ===========================================================================
+  # WEEKLY - everything below feeds the ONE Monday pull request (`patch-only-safe`).
+  # Each entry ignores minor and major updates; what is left is the patch level.
+  # ===========================================================================
+  # npm.
+  - package-ecosystem: "npm"
+    directories:
+      - "/forms-flow-web"
+      - "/forms-flow-web/scripts"
+      - "/forms-flow-web-root-config"
+    multi-ecosystem-group: "patch-only-safe"
+    patterns:
+      - "*"
+    versioning-strategy: "increase"
+    cooldown:
+      default-days: 7
+      semver-patch-days: 7
+      semver-minor-days: 14
+      semver-major-days: 30
+    labels:
+      - "javascript"
     ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-minor"
+          - "version-update:semver-major"
+
+  # pip.
+  - package-ecosystem: "pip"
+    directories:
+      - "/forms-flow-api"
+      - "/forms-flow-api-utils"
+      - "/forms-flow-documents"
+      - "/forms-flow-data-layer"
+      - "/forms-flow-data-analysis-api"
+      - "/forms-flow-data-analysis-api/model_training"
+      - "/jobs/sentiment-analysis"
+      - "/forms-flow-idm/migration"
+    multi-ecosystem-group: "patch-only-safe"
+    patterns:
+      - "*"
+    cooldown:
+      default-days: 7
+      semver-patch-days: 7
+      semver-minor-days: 14
+      semver-major-days: 30
+    labels:
+      - "python"
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-minor"
+          - "version-update:semver-major"
+
+  # maven.
+  - package-ecosystem: "maven"
+    directories:
+      - "/forms-flow-bpm"
+      - "/forms-flow-idm/keycloak/idp-selector"
+      - "/forms-flow-idm/keycloak/tenant-registration"
+    multi-ecosystem-group: "patch-only-safe"
+    patterns:
+      - "*"
+    cooldown:
+      default-days: 7
+      semver-patch-days: 7
+      semver-minor-days: 14
+      semver-major-days: 30
+    labels:
+      - "java"
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-minor"
+          - "version-update:semver-major"
+
+  # Dockerfiles: base images on a FROM line.
+  - package-ecosystem: "docker"
+    directories:
+      - "/forms-flow-web"
+      - "/forms-flow-web-root-config"
+      - "/forms-flow-api"
+      - "/forms-flow-documents"
+      - "/forms-flow-data-layer"
+      - "/forms-flow-data-analysis-api"
+      - "/jobs/sentiment-analysis"
+      - "/forms-flow-bpm"
+      - "/forms-flow-idm/keycloak"
+    multi-ecosystem-group: "patch-only-safe"
+    patterns:
+      - "*"
+    cooldown:
+      default-days: 7
+    labels:
+      - "docker"
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-minor"
+          - "version-update:semver-major"
+
+  # Compose files: third-party images only (see `allow`).
+  - package-ecosystem: "docker-compose"
+    directories:
+      - "/deployment/docker"
+      - "/deployment/server/nginx"
+      - "/forms-flow-analytics"
+      - "/forms-flow-api"
+      - "/forms-flow-api/tests/docker"
+      - "/forms-flow-bpm"
+      - "/forms-flow-data-analysis-api"
+      - "/forms-flow-data-analysis-api/tests/docker"
+      - "/forms-flow-data-layer/tests/docker"
+      - "/forms-flow-documents/tests/docker"
+      - "/forms-flow-forms"
+      - "/forms-flow-idm/keycloak"
+      - "/forms-flow-redis"
+    multi-ecosystem-group: "patch-only-safe"
+    patterns:
+      - "*"
+    cooldown:
+      default-days: 7
+    labels:
+      - "docker"
+    allow:
+      - dependency-name: "postgres"
+      - dependency-name: "mongo"
+      - dependency-name: "redis"
+      - dependency-name: "nginx"
+      - dependency-name: "stoplight/prism"
+      - dependency-name: "*keycloak/keycloak"
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-minor"
+          - "version-update:semver-major"
+
+  # GitHub Actions.
+  - package-ecosystem: "github-actions"
+    directories:
+      - "/"
+    multi-ecosystem-group: "patch-only-safe"
+    patterns:
+      - "*"
+    cooldown:
+      default-days: 7
+    labels:
+      - "github_actions"
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-minor"
+          - "version-update:semver-major"
+
+  # ===========================================================================
+  # MONTHLY - everything below feeds the ONE pull request on the 1st of the month
+  # (`minor-and-major`). Each entry ignores patch updates. npm, pip and maven
+  # have one entry per policy-frozen list.
+  #
+  # A database major in a compose file (mongo 5 -> 8, postgres 11 -> 18,
+  # redis 7.2 -> 8) is a data migration, not a tag change: decline it. The
+  # Keycloak 14 images in the API, documents and data-analysis tests/docker
+  # folders are test mocks; a major there changes the mock and breaks the tests.
+  # ===========================================================================
+  # npm: forms-flow-web (+ its CD helper package).
+  - package-ecosystem: "npm"
+    directories:
+      - "/forms-flow-web"
+      - "/forms-flow-web/scripts"
+    multi-ecosystem-group: "minor-and-major"
+    patterns:
+      - "*"
+    versioning-strategy: "increase"
+    cooldown:
+      default-days: 7
+      semver-patch-days: 7
+      semver-minor-days: 14
+      semver-major-days: 30
+    labels:
+      - "javascript"
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-patch"
+      # ---- Policy-frozen (app architecture) ----------------------------------
       # React: patch only. forms-flow-web and the micro-front-ends share one
       # React through the root-config import map; a minor/major is cross-repo.
       - dependency-name: "react"
@@ -134,7 +411,8 @@ updates:
       - dependency-name: "sass"
         update-types: ["version-update:semver-major"]
 
-      # Form engine (AOT formio fork) and the BPMN/DMN modelers.
+      # Form engine (AOT formio fork + @formio/*) and the BPMN/DMN modelers:
+      # majors need a sized, reviewed effort.
       - dependency-name: "@aot-technologies/*"
         update-types: ["version-update:semver-major"]
       - dependency-name: "@formio/*"
@@ -149,7 +427,7 @@ updates:
         update-types: ["version-update:semver-major"]
 
       # Shared runtime libraries pinned to a major by the app architecture
-      # (react-router-dom v5, react-query v3, keycloak-js 10, RTK 2, redux 4).
+      # (react-router-dom, react-query v3, keycloak-js, RTK 2, redux 4).
       - dependency-name: "react-router-dom"
         update-types: ["version-update:semver-major"]
       - dependency-name: "react-query"
@@ -167,17 +445,13 @@ updates:
       - dependency-name: "react-i18next"
         update-types: ["version-update:semver-major"]
 
-  # ===========================================================================
-  # npm - forms-flow-web-root-config (single-spa shell / import map).
-  # ===========================================================================
+  # npm: forms-flow-web-root-config.
   - package-ecosystem: "npm"
     directories:
       - "/forms-flow-web-root-config"
-    schedule:
-      interval: "daily"
-      time: "09:00"
-      timezone: "Asia/Kolkata"
-    open-pull-requests-limit: 10
+    multi-ecosystem-group: "minor-and-major"
+    patterns:
+      - "*"
     versioning-strategy: "increase"
     cooldown:
       default-days: 7
@@ -185,30 +459,13 @@ updates:
       semver-minor-days: 14
       semver-major-days: 30
     labels:
-      - "dependencies"
       - "javascript"
-    pull-request-branch-name:
-      separator: "/"
-    groups:
-      security-fixes:
-        applies-to: "security-updates"
-        patterns:
-          - "*"
-      patch-only-safe:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "patch"
-      minor-and-major:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "minor"
-          - "major"
     ignore:
-      # Bundler / runtime loader (shared with forms-flow-web and the MFEs).
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-patch"
+      # ---- Policy-frozen -----------------------------------------------------
+      # Bundler / runtime loader (shared with forms-flow-web and the MFEs):
       - dependency-name: "webpack*"
         update-types: ["version-update:semver-major"]
       - dependency-name: "*-webpack-plugin"
@@ -217,7 +474,7 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "@babel/*"
         update-types: ["version-update:semver-major"]
-      # Intentional tooling versions (eslint 7, prettier 2).
+      # Intentional tooling versions - never "align" them in a Dependabot PR.
       - dependency-name: "eslint"
         update-types: ["version-update:semver-major"]
       - dependency-name: "eslint-config-*"
@@ -229,143 +486,27 @@ updates:
       - dependency-name: "pretty-quick"
         update-types: ["version-update:semver-major"]
 
-  # ===========================================================================
-  # pip - Python services (pinned requirements.txt), one block per service.
-  # Daily 09:00 IST. The ignore list is repeated per block because Dependabot
-  # has no shared config.
-  # ===========================================================================
+  # pip: Flask services and the shared library (web/ORM framework majors frozen).
   - package-ecosystem: "pip"
     directories:
       - "/forms-flow-api"
-    schedule:
-      interval: "daily"
-      time: "09:00"
-      timezone: "Asia/Kolkata"
-    open-pull-requests-limit: 10
-    cooldown:
-      default-days: 7
-      semver-patch-days: 7
-      semver-minor-days: 14
-      semver-major-days: 30
-    labels:
-      - "dependencies"
-      - "python"
-    pull-request-branch-name:
-      separator: "/"
-    groups:
-      security-fixes:
-        applies-to: "security-updates"
-        patterns:
-          - "*"
-      patch-only-safe:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "patch"
-      minor-and-major:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "minor"
-          - "major"
-    ignore:
-      # Web/ORM frameworks: majors are a planned project.
-      - dependency-name: "flask"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "werkzeug"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "sqlalchemy"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "marshmallow"
-        update-types: ["version-update:semver-major"]
-
-  # Shared library installed by the Python services from git; its own pins
-  # are bumped here.
-  - package-ecosystem: "pip"
-    directories:
       - "/forms-flow-api-utils"
-    schedule:
-      interval: "daily"
-      time: "09:00"
-      timezone: "Asia/Kolkata"
-    open-pull-requests-limit: 10
-    cooldown:
-      default-days: 7
-      semver-patch-days: 7
-      semver-minor-days: 14
-      semver-major-days: 30
-    labels:
-      - "dependencies"
-      - "python"
-    pull-request-branch-name:
-      separator: "/"
-    groups:
-      security-fixes:
-        applies-to: "security-updates"
-        patterns:
-          - "*"
-      patch-only-safe:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "patch"
-      minor-and-major:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "minor"
-          - "major"
-    ignore:
-      - dependency-name: "flask"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "werkzeug"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "sqlalchemy"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "marshmallow"
-        update-types: ["version-update:semver-major"]
-
-  - package-ecosystem: "pip"
-    directories:
       - "/forms-flow-documents"
-    schedule:
-      interval: "daily"
-      time: "09:00"
-      timezone: "Asia/Kolkata"
-    open-pull-requests-limit: 10
+    multi-ecosystem-group: "minor-and-major"
+    patterns:
+      - "*"
     cooldown:
       default-days: 7
       semver-patch-days: 7
       semver-minor-days: 14
       semver-major-days: 30
     labels:
-      - "dependencies"
       - "python"
-    pull-request-branch-name:
-      separator: "/"
-    groups:
-      security-fixes:
-        applies-to: "security-updates"
-        patterns:
-          - "*"
-      patch-only-safe:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "patch"
-      minor-and-major:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "minor"
-          - "major"
     ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-patch"
+      # ---- Default proposal: web/ORM frameworks, majors only -----------------
       - dependency-name: "flask"
         update-types: ["version-update:semver-major"]
       - dependency-name: "werkzeug"
@@ -375,43 +516,24 @@ updates:
       - dependency-name: "marshmallow"
         update-types: ["version-update:semver-major"]
 
+  # pip: forms-flow-data-layer (FastAPI).
   - package-ecosystem: "pip"
     directories:
       - "/forms-flow-data-layer"
-    schedule:
-      interval: "daily"
-      time: "09:00"
-      timezone: "Asia/Kolkata"
-    open-pull-requests-limit: 10
+    multi-ecosystem-group: "minor-and-major"
+    patterns:
+      - "*"
     cooldown:
       default-days: 7
       semver-patch-days: 7
       semver-minor-days: 14
       semver-major-days: 30
     labels:
-      - "dependencies"
       - "python"
-    pull-request-branch-name:
-      separator: "/"
-    groups:
-      security-fixes:
-        applies-to: "security-updates"
-        patterns:
-          - "*"
-      patch-only-safe:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "patch"
-      minor-and-major:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "minor"
-          - "major"
     ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-patch"
       - dependency-name: "sqlalchemy"
         update-types: ["version-update:semver-major"]
       - dependency-name: "fastapi"
@@ -421,47 +543,26 @@ updates:
       - dependency-name: "pydantic"
         update-types: ["version-update:semver-major"]
 
-  # forms-flow-data-analysis-api runs on the python:3.11 image while the other
-  # services are on 3.13. That drift is deliberate; do not "align" it in a
-  # Dependabot PR. model_training is in the same block so the groups span it.
+  # pip: the ML services (Flask + torch/transformers).
   - package-ecosystem: "pip"
     directories:
       - "/forms-flow-data-analysis-api"
       - "/forms-flow-data-analysis-api/model_training"
-    schedule:
-      interval: "daily"
-      time: "09:00"
-      timezone: "Asia/Kolkata"
-    open-pull-requests-limit: 10
+      - "/jobs/sentiment-analysis"
+    multi-ecosystem-group: "minor-and-major"
+    patterns:
+      - "*"
     cooldown:
       default-days: 7
       semver-patch-days: 7
       semver-minor-days: 14
       semver-major-days: 30
     labels:
-      - "dependencies"
       - "python"
-    pull-request-branch-name:
-      separator: "/"
-    groups:
-      security-fixes:
-        applies-to: "security-updates"
-        patterns:
-          - "*"
-      patch-only-safe:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "patch"
-      minor-and-major:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "minor"
-          - "major"
     ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-patch"
       - dependency-name: "flask"
         update-types: ["version-update:semver-major"]
       - dependency-name: "werkzeug"
@@ -476,139 +577,46 @@ updates:
       - dependency-name: "transformers"
         update-types: ["version-update:semver-major"]
 
-  - package-ecosystem: "pip"
-    directories:
-      - "/jobs/sentiment-analysis"
-    schedule:
-      interval: "daily"
-      time: "09:00"
-      timezone: "Asia/Kolkata"
-    open-pull-requests-limit: 10
-    cooldown:
-      default-days: 7
-      semver-patch-days: 7
-      semver-minor-days: 14
-      semver-major-days: 30
-    labels:
-      - "dependencies"
-      - "python"
-    pull-request-branch-name:
-      separator: "/"
-    groups:
-      security-fixes:
-        applies-to: "security-updates"
-        patterns:
-          - "*"
-      patch-only-safe:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "patch"
-      minor-and-major:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "minor"
-          - "major"
-    ignore:
-      - dependency-name: "flask"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "werkzeug"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "sqlalchemy"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "torch"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "transformers"
-        update-types: ["version-update:semver-major"]
-
-  # Keycloak migration scripts. No PR CI covers this directory: run the
-  # migration locally before merging. Nothing frozen.
+  # pip: the Keycloak migration scripts (nothing frozen).
   - package-ecosystem: "pip"
     directories:
       - "/forms-flow-idm/migration"
-    schedule:
-      interval: "daily"
-      time: "09:00"
-      timezone: "Asia/Kolkata"
-    open-pull-requests-limit: 10
+    multi-ecosystem-group: "minor-and-major"
+    patterns:
+      - "*"
     cooldown:
       default-days: 7
       semver-patch-days: 7
       semver-minor-days: 14
       semver-major-days: 30
     labels:
-      - "dependencies"
       - "python"
-    pull-request-branch-name:
-      separator: "/"
-    groups:
-      security-fixes:
-        applies-to: "security-updates"
-        patterns:
-          - "*"
-      patch-only-safe:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
+    ignore:
+      - dependency-name: "*"
         update-types:
-          - "patch"
-      minor-and-major:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "minor"
-          - "major"
+          - "version-update:semver-patch"
 
-  # ===========================================================================
-  # maven - forms-flow-bpm (Spring Boot + Camunda 7 CE). Daily 09:00 IST.
-  # The parent pom declares the utils and camunda modules; Dependabot follows
-  # <modules> from the parent, so one directory covers all three poms.
-  # Versions are Maven properties (version.camunda, version.springBoot, ...),
-  # which Dependabot bumps in place.
-  # ===========================================================================
+  # maven: forms-flow-bpm.
   - package-ecosystem: "maven"
     directories:
       - "/forms-flow-bpm"
-    schedule:
-      interval: "daily"
-      time: "09:00"
-      timezone: "Asia/Kolkata"
-    open-pull-requests-limit: 10
+    multi-ecosystem-group: "minor-and-major"
+    patterns:
+      - "*"
     cooldown:
       default-days: 7
       semver-patch-days: 7
       semver-minor-days: 14
       semver-major-days: 30
     labels:
-      - "dependencies"
       - "java"
-    pull-request-branch-name:
-      separator: "/"
-    groups:
-      security-fixes:
-        applies-to: "security-updates"
-        patterns:
-          - "*"
-      patch-only-safe:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "patch"
-      minor-and-major:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "minor"
-          - "major"
     ignore:
-      # Framework majors are a planned project. Maven names are
-      # groupId:artifactId, so the wildcard covers every artifact of the group.
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-patch"
+      # ---- Default proposal: framework majors are a planned project ----------
+      # Maven names are groupId:artifactId, so the wildcard covers every
+      # artifact of the group (org.springframework.boot:*, .security:*, ...).
       - dependency-name: "org.springframework*"
         update-types: ["version-update:semver-major"]
       - dependency-name: "org.camunda*"
@@ -620,335 +628,100 @@ updates:
       - dependency-name: "org.hibernate*"
         update-types: ["version-update:semver-major"]
 
-  # ===========================================================================
-  # maven - forms-flow-idm Keycloak extensions (stand-alone poms, one block so
-  # the groups span them). No PR CI covers these directories: build locally
-  # before merging. keycloak.version must match the deployed Keycloak server;
-  # majors ignored, minors arrive in the batch PR and need that check.
-  # ===========================================================================
+  # maven: the two Keycloak extensions.
   - package-ecosystem: "maven"
     directories:
       - "/forms-flow-idm/keycloak/idp-selector"
       - "/forms-flow-idm/keycloak/tenant-registration"
-    schedule:
-      interval: "daily"
-      time: "09:00"
-      timezone: "Asia/Kolkata"
-    open-pull-requests-limit: 10
+    multi-ecosystem-group: "minor-and-major"
+    patterns:
+      - "*"
     cooldown:
       default-days: 7
       semver-patch-days: 7
       semver-minor-days: 14
       semver-major-days: 30
     labels:
-      - "dependencies"
       - "java"
-    pull-request-branch-name:
-      separator: "/"
-    groups:
-      security-fixes:
-        applies-to: "security-updates"
-        patterns:
-          - "*"
-      patch-only-safe:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "patch"
-      minor-and-major:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "minor"
-          - "major"
     ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-patch"
+      # keycloak.version must match the deployed Keycloak server.
       - dependency-name: "org.keycloak*"
         update-types: ["version-update:semver-major"]
 
-  # ===========================================================================
-  # Docker - base images, one block per service Dockerfile. Monday 09:00 IST.
-  # Patch bumps grouped; minor/major (e.g. python 3.13 -> 3.14, node 24 -> 26)
-  # arrive in one batch PR per service because they change the build image and
-  # need a deliberate decision. Docker tags are not SemVer for Dependabot, so
-  # only `default-days` cooldown applies. Dependabot has no security updates
-  # for docker, so there is no security-fixes group.
-  # ===========================================================================
+  # Dockerfiles.
   - package-ecosystem: "docker"
     directories:
       - "/forms-flow-web"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "Asia/Kolkata"
-    open-pull-requests-limit: 5
-    cooldown:
-      default-days: 7
-    labels:
-      - "dependencies"
-    groups:
-      docker-patch-only-safe:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "patch"
-      docker-minor-and-major:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "minor"
-          - "major"
-
-  - package-ecosystem: "docker"
-    directories:
       - "/forms-flow-web-root-config"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "Asia/Kolkata"
-    open-pull-requests-limit: 5
-    cooldown:
-      default-days: 7
-    labels:
-      - "dependencies"
-    groups:
-      docker-patch-only-safe:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "patch"
-      docker-minor-and-major:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "minor"
-          - "major"
-
-  - package-ecosystem: "docker"
-    directories:
       - "/forms-flow-api"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "Asia/Kolkata"
-    open-pull-requests-limit: 5
-    cooldown:
-      default-days: 7
-    labels:
-      - "dependencies"
-    groups:
-      docker-patch-only-safe:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "patch"
-      docker-minor-and-major:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "minor"
-          - "major"
-
-  - package-ecosystem: "docker"
-    directories:
       - "/forms-flow-documents"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "Asia/Kolkata"
-    open-pull-requests-limit: 5
-    cooldown:
-      default-days: 7
-    labels:
-      - "dependencies"
-    groups:
-      docker-patch-only-safe:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "patch"
-      docker-minor-and-major:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "minor"
-          - "major"
-
-  - package-ecosystem: "docker"
-    directories:
       - "/forms-flow-data-layer"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "Asia/Kolkata"
-    open-pull-requests-limit: 5
-    cooldown:
-      default-days: 7
-    labels:
-      - "dependencies"
-    groups:
-      docker-patch-only-safe:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "patch"
-      docker-minor-and-major:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "minor"
-          - "major"
-
-  # Stays on python:3.11 on purpose (see the pip block above).
-  - package-ecosystem: "docker"
-    directories:
       - "/forms-flow-data-analysis-api"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "Asia/Kolkata"
-    open-pull-requests-limit: 5
-    cooldown:
-      default-days: 7
-    labels:
-      - "dependencies"
-    groups:
-      docker-patch-only-safe:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "patch"
-      docker-minor-and-major:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "minor"
-          - "major"
-
-  - package-ecosystem: "docker"
-    directories:
       - "/jobs/sentiment-analysis"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "Asia/Kolkata"
-    open-pull-requests-limit: 5
-    cooldown:
-      default-days: 7
-    labels:
-      - "dependencies"
-    groups:
-      docker-patch-only-safe:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "patch"
-      docker-minor-and-major:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "minor"
-          - "major"
-
-  - package-ecosystem: "docker"
-    directories:
       - "/forms-flow-bpm"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "Asia/Kolkata"
-    open-pull-requests-limit: 5
-    cooldown:
-      default-days: 7
-    labels:
-      - "dependencies"
-    groups:
-      docker-patch-only-safe:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "patch"
-      docker-minor-and-major:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "minor"
-          - "major"
-
-  # Keycloak image build (maven builder + alpine runtime). No PR CI.
-  - package-ecosystem: "docker"
-    directories:
       - "/forms-flow-idm/keycloak"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "Asia/Kolkata"
-    open-pull-requests-limit: 5
+    multi-ecosystem-group: "minor-and-major"
+    patterns:
+      - "*"
     cooldown:
       default-days: 7
     labels:
-      - "dependencies"
-    groups:
-      docker-patch-only-safe:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
+      - "docker"
+    ignore:
+      - dependency-name: "*"
         update-types:
-          - "patch"
-      docker-minor-and-major:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "minor"
-          - "major"
+          - "version-update:semver-patch"
 
-  # ===========================================================================
-  # GitHub Actions - pins in .github/workflows. Monday 09:00 IST. One PR for
-  # everything; action bumps are low-risk and the Dependency Vulnerability
-  # Scan runs on every PR. SHA-pinned actions get the SHA and `# vX` comment
-  # bumped together.
-  # ===========================================================================
-  - package-ecosystem: "github-actions"
-    directory: "/"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "Asia/Kolkata"
-    open-pull-requests-limit: 3
+  # Compose files: third-party images only (see `allow`).
+  - package-ecosystem: "docker-compose"
+    directories:
+      - "/deployment/docker"
+      - "/deployment/server/nginx"
+      - "/forms-flow-analytics"
+      - "/forms-flow-api"
+      - "/forms-flow-api/tests/docker"
+      - "/forms-flow-bpm"
+      - "/forms-flow-data-analysis-api"
+      - "/forms-flow-data-analysis-api/tests/docker"
+      - "/forms-flow-data-layer/tests/docker"
+      - "/forms-flow-documents/tests/docker"
+      - "/forms-flow-forms"
+      - "/forms-flow-idm/keycloak"
+      - "/forms-flow-redis"
+    multi-ecosystem-group: "minor-and-major"
+    patterns:
+      - "*"
     cooldown:
       default-days: 7
     labels:
-      - "dependencies"
-    groups:
-      github-actions-all:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
+      - "docker"
+    allow:
+      - dependency-name: "postgres"
+      - dependency-name: "mongo"
+      - dependency-name: "redis"
+      - dependency-name: "nginx"
+      - dependency-name: "stoplight/prism"
+      - dependency-name: "*keycloak/keycloak"
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-patch"
+
+  # GitHub Actions.
+  - package-ecosystem: "github-actions"
+    directories:
+      - "/"
+    multi-ecosystem-group: "minor-and-major"
+    patterns:
+      - "*"
+    cooldown:
+      default-days: 7
+    labels:
+      - "github_actions"
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-patch"

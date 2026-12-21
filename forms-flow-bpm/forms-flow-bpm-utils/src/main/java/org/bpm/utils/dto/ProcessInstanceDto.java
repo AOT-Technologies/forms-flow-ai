@@ -6,5 +6,6 @@ import lombok.Data;
 @Data
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class ProcessInstanceDto {
+    /** The ID. */
     private String id;
 }

@@ -6,6 +6,8 @@ import lombok.Data;
 @Data
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class VariableValueDto {
+    /** The type. */
     private String type;
+    /** The value. */
     private Object value;
 }

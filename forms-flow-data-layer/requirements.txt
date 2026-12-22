@@ -29,7 +29,7 @@ markdown-it-py==3.0.0
 MarkupSafe==3.0.4
 mdurl==0.1.2
 motor==3.7.1
-orjson==3.11.6
+orjson==3.13.0
 packaging==24.2
 pycparser==3.0
 pydantic==2.10.6

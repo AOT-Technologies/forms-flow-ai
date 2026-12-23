@@ -18,7 +18,7 @@ build_python() {
     # requirements.txt pulls formsflow_api_utils from a release branch on GitHub.
     # Skip that copy and install the one in this checkout, so the scanned code is the code that runs.
     grep -v '^formsflow_api_utils' requirements.txt > "/tmp/$service-requirements.txt"
-    if [ "$service" = data-layer ]; then
+    if [[ "$service" == data-layer ]]; then
       # shellcheck disable=SC2086
       "$venv/bin/pip" install -q -r "/tmp/$service-requirements.txt" $TEST_TOOLS
     else
@@ -40,7 +40,7 @@ build_web() {
   local package
   for package in forms-flow-web forms-flow-web-root-config; do
     cd "$ROOT/$package"
-    npm ci --no-audit --no-fund
+    npm ci --ignore-scripts --no-audit --no-fund
     npm run build
   done
 }

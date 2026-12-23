@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: 2026 AOT Technologies
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# Untracked local files that must not enter the image. List nothing here that is committed to git,
+# because the scanner would then not see it.
+**/.env
+**/.env.local
+**/.env.*.local
+**/.venv
+**/venv
+**/node_modules
+**/__pycache__
+**/.DS_Store

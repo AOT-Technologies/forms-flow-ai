@@ -34,13 +34,17 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
     && java -version && mvn -version && node --version && npm --version
 
-# Scanner contract: the checkout lives inside the image, at /src.
+# Scanner contract: the whole checkout lives inside the image, at /src.
+# Dockerfile.dockerignore keeps local secrets and build output out of it.
 COPY . /src
 WORKDIR /src
 
-RUN bash .oss-scanner/build.sh python
-RUN bash .oss-scanner/build.sh bpm
-RUN bash .oss-scanner/build.sh web
+# The test run shows that the image works. A failing test must not fail the build.
+RUN bash .oss-scanner/build.sh python \
+    && bash .oss-scanner/build.sh bpm \
+    && bash .oss-scanner/build.sh web \
+    && { bash .oss-scanner/run-tests.sh all || echo "WARNING: some tests reported failures"; }
 
-# Show that the image works. A failing test must not fail the build.
-RUN bash .oss-scanner/run-tests.sh all || echo "WARNING: some tests reported failures"
+# The scanner switches back to root itself. To run the tests by hand, use "docker run --user root":
+# they write to /src and start PostgreSQL.
+USER nobody

@@ -72,7 +72,7 @@ run() {
   esac
 }
 
-if [ "${1:-}" = all ]; then
+if [[ "${1:-}" == all ]]; then
   status=0
   for target in utils api documents data-layer bpm web; do
     echo "== $target"

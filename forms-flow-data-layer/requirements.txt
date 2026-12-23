@@ -1,11 +1,11 @@
-annotated-doc==0.0.5
+annotated-doc==0.0.7
 annotated-types==0.7.0
 anyio==4.14.2
 asyncpg==0.30.0
 beanie==1.29.0
 cachelib==0.13.0
 certifi==2026.10.23
-cffi==2.1.0
+cffi==2.1.1
 charset-normalizer==3.4.1
 click==8.1.8
 colorama==0.4.6
@@ -14,7 +14,7 @@ cryptography==50.0.2
 dnspython==2.9.2
 email_validator==2.2.0
 fastapi==0.141.1
-fastapi-cli==0.0.32
+fastapi-cli==0.0.34
 graphql-core==3.2.12
 greenlet==3.1.1
 h11==0.16.0
@@ -39,8 +39,8 @@ PyJWT==2.15.1
 pymongo==4.18.3
 python-dateutil==2.9.0.post0
 python-dotenv==1.2.4
-python-multipart==0.0.33
-PyYAML==6.0.3
+python-multipart==0.0.34
+PyYAML==6.0.4
 redis==5.2.1
 requests==2.33.0
 rich==13.9.4

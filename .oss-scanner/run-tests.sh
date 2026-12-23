@@ -4,7 +4,8 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # Runs formsflow.ai tests with no network.
-# Usage: run-tests.sh utils|api|documents|data-layer|bpm|web|all [extra test arguments]
+# Usage: run-tests.sh all
+#        run-tests.sh utils|api|documents|data-layer|bpm|web [extra test arguments]
 # WARNING: the API tests drop and recreate the public schema of the local "postgres" database.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -73,6 +74,11 @@ run() {
 }
 
 if [[ "${1:-}" == all ]]; then
+  # The suites use pytest, Maven and Jest, which share no options. For example, -v makes Maven skip the tests.
+  if [[ $# -gt 1 ]]; then
+    echo "$0: 'all' takes no extra arguments; pass them to a single target" >&2
+    exit 2
+  fi
   status=0
   for target in utils api documents data-layer bpm web; do
     echo "== $target"

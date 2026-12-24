@@ -24,7 +24,7 @@ services:
       - '27018:27017'
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${FORMIO_DB_USERNAME:-admin}
-      MONGO_INITDB_ROOT_PASSWORD: ${FORMIO_DB_PASSWORD:-changeme}
+      MONGO_INITDB_ROOT_PASSWORD: ${FORMIO_DB_PASSWORD:?FORMIO_DB_PASSWORD is required - set it in .env}
       MONGO_INITDB_DATABASE: ${FORMIO_DB_NAME:-formio}
     volumes:
       - ./mongo_entrypoint/001_user.js:/docker-entrypoint-initdb.d/001_user.js:ro
@@ -46,11 +46,11 @@ services:
     # The application wants to download things to the local directory
     environment:
       DEBUG: formio:*
-      NODE_CONFIG: "{\"mongo\":\"mongodb://${FORMIO_DB_USERNAME:-admin}:${FORMIO_DB_PASSWORD:-changeme}@forms-flow-forms-db:27017/${FORMIO_DB_NAME:-formio}?authSource=admin\"}"
+      NODE_CONFIG: "{\"mongo\":\"mongodb://${FORMIO_DB_USERNAME:-admin}:${FORMIO_DB_PASSWORD:?FORMIO_DB_PASSWORD is required - set it in .env}@forms-flow-forms-db:27017/${FORMIO_DB_NAME:-formio}?authSource=admin\"}"
       ROOT_EMAIL: ${FORMIO_ROOT_EMAIL:-admin@example.com}
-      ROOT_PASSWORD: ${FORMIO_ROOT_PASSWORD:-changeme}
+      ROOT_PASSWORD: ${FORMIO_ROOT_PASSWORD:?FORMIO_ROOT_PASSWORD is required - set it in .env}
       FORMIO_DOMAIN: ${FORMIO_DEFAULT_PROJECT_URL}
-      FORMIO_JWT_SECRET: ${FORMIO_JWT_SECRET:---- change me now ---}
+      FORMIO_JWT_SECRET: ${FORMIO_JWT_SECRET:?FORMIO_JWT_SECRET is required - set it in .env}
       FORMIO_JWT_EXPIRE: ${FORMIO_JWT_EXPIRE:-240}
       NO_INSTALL: ${NO_INSTALL:-1}
       MULTI_TENANCY_ENABLED: ${MULTI_TENANCY_ENABLED:-false}

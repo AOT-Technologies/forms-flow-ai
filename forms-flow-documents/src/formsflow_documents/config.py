@@ -67,6 +67,10 @@ class _Config:  # pylint: disable=too-few-public-methods
     FORMIO_USERNAME = os.getenv("FORMIO_ROOT_EMAIL")
     FORMIO_PASSWORD = os.getenv("FORMIO_ROOT_PASSWORD")
 
+    # formsflow.ai API base URL. Required: PDF export gets the user's Form.io
+    # token from it, and the user's token is sent only to trusted hosts.
+    FORMSFLOW_API_URL = os.getenv("FORMSFLOW_API_URL")
+
     # API Base URL (Self)
     FORMSFLOW_DOC_API_URL = os.getenv("FORMSFLOW_DOC_API_URL")
     CHROME_DRIVER_PATH = os.getenv("CHROME_DRIVER_PATH", "/usr/local/bin/chromedriver")

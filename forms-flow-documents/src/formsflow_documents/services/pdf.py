@@ -81,8 +81,35 @@ class PDFService:
         return self.__form_io_url
 
     def __get_formio_access_token(self) -> Any:
-        """Returns formio access token."""
+        """Returns the service (root) formio access token. Server-side use only."""
         return self.formio.get_formio_access_token()
+
+    @staticmethod
+    def get_user_formio_token(token: str) -> str:
+        """Return the calling user's own Form.io token.
+
+        The rendered HTML page needs a Form.io token in the browser. The service
+        (root) token must never be sent to a client, so ask forms-flow-api for the
+        same role-scoped, short-lived token the user's browser gets from
+        /formio/roles.
+        """
+        api_url = current_app.config.get("FORMSFLOW_API_URL")
+        try:
+            response = requests.get(
+                f"{api_url}/formio/roles",
+                headers={"Authorization": token},
+                timeout=HTTP_TIMEOUT,
+            )
+        except requests.RequestException as err:
+            current_app.logger.error(f"Form.io user token request failed: {err}")
+            raise BusinessException(BusinessErrorCode.FORMIO_USER_TOKEN_FAILED) from err
+        user_token = response.headers.get("x-jwt-token")
+        if response.status_code != 200 or not user_token:
+            current_app.logger.error(
+                f"Form.io user token request returned {response.status_code}"
+            )
+            raise BusinessException(BusinessErrorCode.FORMIO_USER_TOKEN_FAILED)
+        return user_token
 
     def __get_submission_data(self) -> Any:
         """Returns the submission data from formio."""
@@ -153,7 +180,7 @@ class PDFService:
                 "base_url": form_io_url,
                 "project_url": form_io_url,
                 "form_url": form_url,
-                "token": self.__get_formio_access_token(),
+                "token": self.get_user_formio_token(token),
                 "form_adapter": self.__is_form_adapter(),
                 "submission_data": submission_data,
                 "compact_form_view": self.__is_enabled_compact_form_view(),

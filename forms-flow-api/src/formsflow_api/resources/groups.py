@@ -5,7 +5,15 @@ from http import HTTPStatus
 from flask import request
 from flask_restx import Namespace, Resource, fields
 from formsflow_api_utils.exceptions import BusinessException
-from formsflow_api_utils.utils import auth, cors_preflight, profiletime
+from formsflow_api_utils.utils import (
+    ADMIN,
+    MANAGE_DASHBOARD_AUTHORIZATIONS,
+    MANAGE_ROLES,
+    MANAGE_USERS,
+    auth,
+    cors_preflight,
+    profiletime,
+)
 
 from formsflow_api.constants import BusinessErrorCode
 from formsflow_api.schemas import ApplicationListReqSchema
@@ -30,7 +38,9 @@ class KeycloakDashboardGroupList(Resource):
     """Resource to fetch Dashboard List."""
 
     @staticmethod
-    @auth.require
+    @auth.has_one_of_roles(
+        [MANAGE_DASHBOARD_AUTHORIZATIONS, MANAGE_ROLES, MANAGE_USERS, ADMIN]
+    )
     @profiletime
     @API.doc(
         params={

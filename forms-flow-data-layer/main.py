@@ -1,7 +1,7 @@
 import asyncio
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 # Import application modules
@@ -74,6 +74,18 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "POST", "OPTIONS"],  # Restrict methods
         allow_headers=["Authorization", "Content-Type"],  # Restrict headers
     )
+
+    @app.middleware("http")
+    async def add_security_headers(request: Request, call_next):
+        """Add standard security headers to every response."""
+        response = await call_next(request)
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Strict-Transport-Security"] = (
+            "max-age=31536000; includeSubDomains"
+        )
+        return response
 
     # Include GraphQL Router
     app.include_router(grphql_app, prefix="/queries")

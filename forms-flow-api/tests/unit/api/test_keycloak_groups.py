@@ -1,18 +1,31 @@
 """Unit test for APIs of Keycloak Group."""
 
 import pytest
-from formsflow_api_utils.utils import get_token
+from formsflow_api_utils.utils import (
+    CREATE_SUBMISSIONS,
+    MANAGE_DASHBOARD_AUTHORIZATIONS,
+    get_token,
+)
 
 from tests.utilities.base_test import update_dashboard_payload
 
 
 def test_group_list(app, client, session, jwt):
     """Passing case of Group List API."""
-    token = get_token(jwt)
+    token = get_token(jwt, role=MANAGE_DASHBOARD_AUTHORIZATIONS)
     headers = {"Authorization": f"Bearer {token}", "content-type": "application/json"}
 
     response = client.get("/groups", headers=headers)
     assert response.status_code == 200
+
+
+def test_group_list_requires_admin_role(app, client, session, jwt):
+    """Users without an admin permission cannot list Keycloak groups."""
+    token = get_token(jwt, role=CREATE_SUBMISSIONS)
+    headers = {"Authorization": f"Bearer {token}", "content-type": "application/json"}
+
+    response = client.get("/groups", headers=headers)
+    assert response.status_code == 401
 
 
 def test_group_list_wrongmethod(app, client, session, jwt):

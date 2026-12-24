@@ -20,6 +20,10 @@ class BusinessErrorCode(ErrorCodeMixin, Enum):
         "Template contains unsafe expressions!",
         HTTPStatus.BAD_REQUEST,
     )
+    FORMIO_USER_TOKEN_FAILED = (
+        "Unable to get a Form.io token for the current user",
+        HTTPStatus.SERVICE_UNAVAILABLE,
+    )
 
     def __new__(cls, message, status_code):
         """Constructor."""

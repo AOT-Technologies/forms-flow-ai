@@ -1,3 +1,4 @@
+import re
 from typing import Any, Dict, List, Optional
 
 from beanie import Document, PydanticObjectId
@@ -31,11 +32,18 @@ class SubmissionsModel(Document):
                         end = start + timedelta(days=1)
                         match_stage[f"data.{field}"] = {"$gte": start, "$lt": end}
                     except ValueError:
-                        # Regex for string values
-                        match_stage[f"data.{field}"] = {"$regex": value, "$options": "i"}
-                else:
-                    # For non-string values (numbers, booleans, etc.), use exact match
+                        # Case-insensitive "contains" match; the value is escaped so
+                        # it is matched literally (no regex injection / ReDoS).
+                        match_stage[f"data.{field}"] = {
+                            "$regex": re.escape(value),
+                            "$options": "i",
+                        }
+                elif value is None or isinstance(value, (int, float, bool)):
+                    # For non-string scalars (numbers, booleans), use exact match
                     match_stage[f"data.{field}"] = value
+                else:
+                    # Objects/arrays could carry MongoDB operators such as $ne / $where
+                    raise ValueError(f"Filter value for {field!r} must be a scalar.")
         return match_stage
 
     @staticmethod

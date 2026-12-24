@@ -1,4 +1,4 @@
-FROM python:3.11.17-slim-trixie
+FROM python:3.15.2-slim-trixie
 
 # set label for image
 LABEL Name="formsflow"
